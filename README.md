@@ -1,22 +1,35 @@
 # Market — plateforme data (projet final EFREI)
 
-Plateforme data end-to-end pour Market, un e-commerce fictif : microservices FastAPI, PostgreSQL + MongoDB, Kafka + Spark, Data Lake MinIO, front Dash.
+Plateforme data end-to-end pour Market, un e-commerce fictif d'accessoires high-tech : microservices FastAPI, PostgreSQL + MongoDB, Kafka + Spark (streaming et batch), Data Lake MinIO, front Dash.
+
+Plan détaillé de l'architecture : [docs/architecture/architecture.md](docs/architecture/architecture.md).
 
 ## Arborescence
 
-| Dossier | Contenu |
+| Dossier / fichier | Rôle |
 |---|---|
-| `frontend/` | Application Dash (vue d'ensemble, commandes, catalogue, logistique, observabilité) |
-| `backend/` | Un dossier par microservice FastAPI : `orders`, `inventory`, `payments`, `catalog`, `auth` |
-| `database/postgres/` | Scripts SQL `01_orders.sql` … `05_roles.sql`, `99_reset_dev.sql` — voir [README](database/postgres/README.md) |
-| `database/mongo/` | Collection `catalog` et données de démo |
-| `data-platform/streaming/` | Kafka + Spark Structured Streaming |
-| `data-platform/lakehouse/` | Pipelines batch raw → staging → curated → consumption |
-| `infrastructure/` | Gateway, Prometheus/Grafana, MinIO, config Docker |
-| `tests/` | Tests d'intégration et scénarios multi-composants |
-| `docs/adr/` | Décisions d'architecture (ADR-001, ADR-002…) |
-| `docs/architecture/` | Schémas, matrice des droits, procédure d'installation |
+| `contracts/` | Contrats écrits d'abord (contract-first) : OpenAPI, GraphQL, événements Kafka |
+| `services/` | Un dossier par microservice : `orders`, `stock`, `payment`, `catalog`, `auth` |
+| `data/` | PostgreSQL partagé, Kafka, générateur de trafic, Spark Streaming, Lakehouse (batch), API Dashboard |
+| `gateway/` | Configuration de Kong, Traefik ou NGINX |
+| `observability/` | Prometheus, Grafana, OpenTelemetry |
+| `docs/` | ADR, schémas d'architecture, dossier technique |
+| `ci/` | Intégration continue : les tests se lancent à chaque commit |
+| `ui/` | Application Market (Dash, 5 onglets) : appelle seulement la gateway |
+| `docker-compose.yml` | Démarre toute la plateforme avec une seule commande *(à écrire)* |
+| `.env.example` | Variables à remplir. Le vrai `.env` reste hors du dépôt |
+
+Chaque dossier a son propre `README.md`.
 
 ## Lancer le projet
 
 À venir : `docker compose up` démarrera tout l'environnement (copier `.env.example` en `.env` avant).
+
+En attendant, un service seul :
+
+```bash
+cd services/orders-service
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8001   # http://localhost:8001/health
+pytest
+```

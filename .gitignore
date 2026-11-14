@@ -5,8 +5,16 @@
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
 
-# Volumes de données locaux
-data/
+# Volumes de données locaux (Postgres, Mongo, MinIO, checkpoints Spark...)
+# Attention : ne PAS ignorer data/ (c'est un dossier de code du dépôt)
 volumes/
 *.log
+
+# Fichiers de verrouillage Office
+~$*
+
+*.pptx
+*.pdf
+Comprendre l'architecture Market.html
