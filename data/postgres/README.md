@@ -15,20 +15,24 @@ Ce dossier ne garde que ce qui concerne **tous** les services :
 
 | Fichier | Contenu |
 |---|---|
-| `05_roles.sql` | rôles `orders_svc`, `inventory_svc`, `payments_svc`, `auth_svc` |
+| `05_roles.sql` | rôles `orders_svc`, `inventory_svc`, `payments_svc`, `auth_svc`, pour une installation manuelle (avec Docker, chaque service crée son rôle dans sa migration `0002`) |
 | `99_reset_dev.sql` | **supprime tout** (schémas + rôles), dev uniquement |
 
 ## Ordre de lancement
 
-1. Les 4 migrations Alembic (n'importe quel ordre, aucune FK entre schémas), avec le compte administrateur :
-   ```bash
-   cd services/orders-service && alembic -c alembic/alembic.ini upgrade head
-   # idem stock-service, payment-service, auth-service
-   ```
-2. `05_roles.sql` **en dernier**, avec le compte administrateur : il donne des droits sur des tables qui doivent exister.
-3. Les mots de passe des rôles (voir plus bas).
+**Avec Docker (méthode normale)** : rien à faire, `docker compose up` lance les 4 jobs `*-migrate`.
+Chaque service applique ses migrations Alembic avec le compte administrateur :
 
-Sans Alembic (pgAdmin) : les scripts `.sql` restent exécutables tels quels (Query Tool > Open File > F5), 01 → 04 puis 05.
+| Migration | Contenu |
+|---|---|
+| `0001_init_schema` | Crée le schéma et ses tables (exécute le script `.sql` du service) |
+| `0002_service_role` | Crée le rôle SQL du service, ses droits sur son schéma, et son mot de passe (lu dans `.env`) |
+
+Alembic note la dernière migration appliquée dans `<schéma>.alembic_version` : à chaque `up`,
+il n'applique que les migrations manquantes.
+
+**Sans Docker (pgAdmin, installation manuelle)** : les scripts `.sql` restent exécutables tels quels
+(Query Tool > Open File > F5), 01 → 04 puis `05_roles.sql` en dernier, puis les mots de passe (voir plus bas).
 Les scripts sont idempotents : les relancer ne casse rien.
 
 ## Rôles PostgreSQL (un par service)
@@ -38,8 +42,9 @@ mais prend `permission denied` sur `payments`, `inventory` et `auth`. Un rôle d
 ni créer, ni modifier, ni supprimer de tables : seul le compte administrateur le peut (d'où
 `MIGRATION_DATABASE_URL` distinct de `DATABASE_URL` dans le `.env` de chaque service).
 
-**Mots de passe : jamais dans Git.** `05_roles.sql` crée les rôles sans mot de passe (ils ne peuvent
-pas encore se connecter). Chacun les définit en local, avec les valeurs de son `.env` :
+**Mots de passe : jamais dans Git.** Avec Docker, la migration `0002` de chaque service lit le mot de
+passe dans `.env`. En installation manuelle, `05_roles.sql` crée les rôles sans mot de passe (ils ne
+peuvent pas encore se connecter) : on les définit ensuite avec les valeurs du `.env` :
 
 ```sql
 ALTER ROLE orders_svc    PASSWORD '...';

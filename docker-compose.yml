@@ -1,0 +1,257 @@
+# =====================================================================
+# Market — docker-compose (point d'entrée unique de la plateforme)
+#
+# Démarrer :            docker compose up -d --build
+# Voir l'état :         docker compose ps -a
+# Lire les logs :       docker compose logs -f <service>
+# Arrêter :             docker compose down
+# Tout effacer (bases comprises, repart de zéro) : docker compose down -v
+#
+# Avant le premier lancement : copier .env.example en .env et remplacer les CHANGE_ME.
+# Toutes les valeurs ${...} ci-dessous sont lues dans ce fichier .env (jamais versionné).
+#
+# Ordre de démarrage (garanti par les "depends_on") :
+#   1. postgres + mongo                   (bases de données)
+#   2. *-migrate                          (Alembic : chaque service crée son schéma + son rôle SQL)
+#   3. les 5 microservices FastAPI
+#
+# À venir (autres étapes) : Kong, Kafka, Spark, MinIO, Prometheus/Grafana, Dash.
+# =====================================================================
+
+# Nom du projet : préfixe des conteneurs, volumes et réseau (market-postgres-1, ...)
+name: market
+
+
+# ---------------------------------------------------------------------
+# Blocs réutilisables (ancres YAML)
+# Un bloc "x-..." n'est pas un service : c'est un modèle.
+# "&nom" le déclare, "<<: *nom" le recopie là où on en a besoin.
+# But : écrire une seule fois ce qui est identique pour plusieurs services.
+# ---------------------------------------------------------------------
+
+# Modèle des 4 jobs de migration Alembic (orders, stock, payment, auth).
+# Un "job" est un conteneur qui fait une tâche puis s'arrête (code 0 = succès).
+# À chaque "up", Alembic compare la base à ses fichiers de migration :
+# il n'applique que les migrations manquantes (aucune si tout est à jour).
+x-migrate: &migrate
+  restart: "no"                       # ne pas le relancer quand il a fini
+  depends_on:
+    postgres:
+      condition: service_healthy      # attendre que PostgreSQL réponde vraiment
+  # Même commande que dans data/postgres/README.md, lancée dans l'image du service
+  command: ["alembic", "-c", "alembic/alembic.ini", "upgrade", "head"]
+  # Pas de bloc "environment" ici : un job qui définit le sien REMPLACE
+  # entièrement celui du modèle (la fusion "<<" ne mélange pas les sous-listes).
+
+# Modèle de la sonde de santé des microservices FastAPI.
+# L'image python:slim n'a pas curl : on appelle /health avec Python lui-même.
+# Si /health ne répond pas, urlopen lève une erreur → code 1 → conteneur "unhealthy".
+x-service-healthcheck: &service-healthcheck
+  interval: 10s                       # tester toutes les 10 s
+  timeout: 3s                         # au-delà de 3 s sans réponse : échec
+  retries: 5                          # 5 échecs de suite → "unhealthy"
+  start_period: 10s                   # laisser le temps à uvicorn de démarrer
+
+
+services:
+
+  # ===================================================================
+  # 1. BASES DE DONNÉES
+  # ===================================================================
+
+  # PostgreSQL : un seul serveur, 4 schémas (orders, inventory, payments, auth),
+  # un rôle SQL par service (voir data/postgres/README.md)
+  postgres:
+    image: postgres:16-alpine         # version imposée par le STARTER, variante légère
+    environment:
+      # Lues au PREMIER démarrage seulement (quand le volume est vide)
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      # ":?" = arrêter tout de suite avec ce message si la variable manque dans .env
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+    ports:
+      # "port_du_PC:port_du_conteneur" — pour pgAdmin / DBeaver depuis Windows.
+      # Si un PostgreSQL Windows occupe déjà 5432 : mettre POSTGRES_PORT=5433 dans .env
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Volume nommé : les données survivent à l'arrêt/suppression du conteneur
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      # pg_isready répond OK quand PostgreSQL accepte des connexions.
+      # "$$" = un vrai "$" pour le shell du conteneur (sinon Compose remplace la variable lui-même)
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # MongoDB : base "market", collection "catalog" (fiches produits, attributs libres)
+  mongo:
+    image: mongo:7.0
+    environment:
+      # Compte administrateur, créé au premier démarrage
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?définir MONGO_INITDB_ROOT_PASSWORD dans .env}
+      # Base dans laquelle s'exécutent les scripts d'initialisation
+      MONGO_INITDB_DATABASE: market
+      # Mot de passe du compte catalog_svc, lu par seed/00_create_user.js
+      CATALOG_SVC_PASSWORD: ${CATALOG_SVC_PASSWORD:?définir CATALOG_SVC_PASSWORD dans .env}
+    ports:
+      - "${MONGO_PORT:-27017}:27017"  # pour MongoDB Compass depuis Windows
+    volumes:
+      - mongo_data:/data/db
+      # Tous les .js de ce dossier sont exécutés UNE SEULE FOIS, à la création du volume.
+      # Pour les rejouer : docker compose down -v (efface la base !)
+      - ./services/catalog-service/seed:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # "ping" répond 1 quand MongoDB accepte des commandes
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+
+  # ===================================================================
+  # 2. MIGRATIONS ALEMBIC (jobs ponctuels)
+  # Chaque service crée SON schéma (migration 0001) et SON rôle SQL (0002).
+  # On réutilise l'image du service : elle contient déjà Alembic et alembic/.
+  # "image:" donne un nom à l'image construite, que le service réutilise
+  # plus bas : elle n'est construite qu'une fois.
+  #
+  # Moindre droit : seul ce job reçoit le mot de passe ADMIN, et il s'arrête
+  # aussitôt. Le service, qui tourne en continu, n'a que son rôle limité.
+  # ===================================================================
+
+  orders-migrate:
+    <<: *migrate
+    build: ./services/orders-service
+    image: market/orders-service:dev
+    environment:
+      # Compte ADMINISTRATEUR : seul lui a le droit de créer des tables et des rôles
+      MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}@postgres:5432/${POSTGRES_DB}
+      # Mot de passe donné au rôle orders_svc par la migration 0002
+      ORDERS_SVC_PASSWORD: ${ORDERS_SVC_PASSWORD:?définir ORDERS_SVC_PASSWORD dans .env}
+
+  stock-migrate:
+    <<: *migrate
+    build: ./services/stock-service
+    image: market/stock-service:dev
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      INVENTORY_SVC_PASSWORD: ${INVENTORY_SVC_PASSWORD:?définir INVENTORY_SVC_PASSWORD dans .env}
+
+  payment-migrate:
+    <<: *migrate
+    build: ./services/payment-service
+    image: market/payment-service:dev
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      PAYMENTS_SVC_PASSWORD: ${PAYMENTS_SVC_PASSWORD:?définir PAYMENTS_SVC_PASSWORD dans .env}
+
+  auth-migrate:
+    <<: *migrate
+    build: ./services/auth-service
+    image: market/auth-service:dev
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      AUTH_SVC_PASSWORD: ${AUTH_SVC_PASSWORD:?définir AUTH_SVC_PASSWORD dans .env}
+
+
+  # ===================================================================
+  # 3. MICROSERVICES FASTAPI
+  # Chacun se connecte avec SON rôle limité (jamais le compte admin).
+  # Les ports PC 8001 à 8005 servent au développement (Swagger sur /docs).
+  # Plus tard, le front ne passera QUE par la gateway Kong (port 8000).
+  # ===================================================================
+
+  orders-service:
+    image: market/orders-service:dev  # image construite par orders-migrate
+    restart: unless-stopped           # redémarre seul s'il plante
+    depends_on:
+      # attendre que SA migration (schéma + rôle) soit finie avec le code 0
+      orders-migrate:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: orders-service
+      DATABASE_URL: postgresql+psycopg://orders_svc:${ORDERS_SVC_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET:?définir JWT_SECRET dans .env}
+    ports:
+      - "8001:8001"
+    healthcheck:
+      <<: *service-healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+
+  stock-service:
+    image: market/stock-service:dev
+    restart: unless-stopped
+    depends_on:
+      stock-migrate:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: stock-service
+      DATABASE_URL: postgresql+psycopg://inventory_svc:${INVENTORY_SVC_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8002:8002"
+    healthcheck:
+      <<: *service-healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+
+  payment-service:
+    image: market/payment-service:dev
+    restart: unless-stopped
+    depends_on:
+      payment-migrate:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: payment-service
+      DATABASE_URL: postgresql+psycopg://payments_svc:${PAYMENTS_SVC_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8003:8003"
+    healthcheck:
+      <<: *service-healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+
+  catalog-service:
+    build: ./services/catalog-service # pas d'Alembic (MongoDB) : il construit sa propre image
+    image: market/catalog-service:dev
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      SERVICE_NAME: catalog-service
+      # authSource=market : le compte catalog_svc a été créé dans la base "market"
+      MONGO_URL: mongodb://catalog_svc:${CATALOG_SVC_PASSWORD}@mongo:27017/market?authSource=market
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8004:8004"
+    healthcheck:
+      <<: *service-healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+
+  auth-service:
+    image: market/auth-service:dev
+    restart: unless-stopped
+    depends_on:
+      auth-migrate:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: auth-service
+      DATABASE_URL: postgresql+psycopg://auth_svc:${AUTH_SVC_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-15}
+    ports:
+      - "8005:8005"
+    healthcheck:
+      <<: *service-healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8005/health')"]
+
+
+# ---------------------------------------------------------------------
+# Volumes nommés : là où vivent les données des bases.
+# Gérés par Docker (pas de dossier dans le dépôt). Supprimés par "down -v".
+# ---------------------------------------------------------------------
+volumes:
+  pg_data:
+  mongo_data:
