@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market — Maquette réactive</title>
+<style>
+  :root {
+    --accent: #2563EB; --ink: #1A1D23; --mut: #6B7280; --line: #E2E4E9; --bg: #F7F6F3; --card: #FFFFFF;
+    --side: #12151C; --ok: #16A34A; --warn: #B45309; --bad: #B91C1C;
+    --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --head: 'Space Grotesk', var(--sans);
+    --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: #EDEBE6; font-family: var(--sans); color: var(--ink); min-height: 100vh; }
+  button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; max-width: 1440px; margin: 0 auto; background: var(--bg); }
+  .side { background: var(--side); color: #E7E9EE; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; position: sticky; top: 0; height: 100vh; }
+  .brand { font-family: var(--head); font-size: 20px; font-weight: 600; color: #fff; padding: 0 8px; }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #9CA3AF; cursor: pointer; }
+  .nav button:hover { background: #181D28; }
+  .nav button.on { background: #1C2230; color: #7FA6FF; }
+  .nav button:focus-visible { outline: 2px solid #7FA6FF; }
+  .lock { font-size: 11px; color: #6B7280; }
+  .side-foot { margin-top: auto; font-size: 11px; line-height: 1.5; color: #6B7280; border-top: 1px solid #262B36; padding-top: 14px; }
+
+  .main { padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .title { font-family: var(--head); font-size: 22px; font-weight: 600; margin: 0; }
+  .sub { font-size: 13px; color: var(--mut); margin-top: 4px; }
+  .who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .who label { font-size: 12px; color: var(--mut); }
+  .who select { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 10px; }
+  .live { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 500; color: var(--ok); }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .live i { animation: none; } }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+  .card h2 { font-family: var(--head); font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .two { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .kpi { all: unset; box-sizing: border-box; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+  .kpi.sel { border: 2px solid var(--accent); padding: 15px 17px; }
+  .kpi:focus-visible { outline: 2px solid var(--accent); }
+  .kpi .l { font-size: 13px; color: var(--mut); }
+  .kpi .v { font-family: var(--mono); font-size: 26px; font-weight: 600; transition: color .3s; }
+  .kpi .d { font-size: 12px; font-weight: 500; }
+  .detail { font-size: 13px; color: #374151; background: #F3F4F6; border-radius: 8px; padding: 10px 12px; }
+
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; font-size: 12px; font-weight: 500; color: var(--mut); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .tbl td { padding: 11px 8px; border-bottom: 1px solid #F1F2F4; vertical-align: middle; }
+  .tbl tr.sel td { background: #F3F4F6; }
+  .tbl tr[data-act] { cursor: pointer; }
+  .tbl tr[data-act]:hover td { background: #FAFAFA; }
+  .mono { font-family: var(--mono); }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .p-ok { background: #DCFCE7; color: #15803D; } .p-bad { background: #FEE2E2; color: var(--bad); }
+  .p-warn { background: #FEF3C7; color: var(--warn); } .p-info { background: #DBEAFE; color: #1D4ED8; } .p-grey { background: #E5E7EB; color: #374151; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; flex-shrink: 0; }
+
+  .bars { display: flex; align-items: flex-end; gap: 8px; height: 130px; }
+  .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; font-size: 10px; color: #9CA3AF; }
+  .bar b { display: block; width: 100%; max-width: 28px; background: #DCE3F5; border-radius: 4px 4px 0 0; transition: height .4s; }
+  .bar.peak b { background: var(--accent); } .bar.peak { color: var(--ink); font-weight: 600; }
+  .track { background: #EEF0F3; border-radius: 999px; height: 10px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 999px; transition: width .4s; }
+  .list { display: flex; flex-direction: column; gap: 4px; }
+  .list .it { display: flex; gap: 10px; padding: 8px; border-radius: 8px; font-size: 13px; align-items: flex-start; }
+  .list .it small { display: block; color: #9CA3AF; font-size: 11px; margin-top: 2px; }
+
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 500; }
+  .btn:hover { background: #F9FAFB; }
+  .btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.pri:hover { filter: brightness(.93); }
+  .btn.dng { color: var(--bad); border-color: #FECACA; }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .space { justify-content: space-between; }
+  .tools input[type=search] { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 200px; flex: 1; background: #fff; }
+  .tools select { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; }
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+  .prod { background: #FAFAF9; border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .prod.off { opacity: .6; }
+  .prod h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .prod .c { font-size: 12px; color: var(--mut); }
+  .prod .pr { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+
+  .note { font-size: 12px; color: var(--mut); background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 8px; padding: 8px 12px; }
+  .toast { position: fixed; right: 16px; bottom: 16px; background: #111827; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13px; max-width: calc(100vw - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 30; }
+  .toast.err { background: #991B1B; }
+  .back { position: fixed; inset: 0; background: rgba(17,24,39,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+  .modal { background: #fff; border-radius: 14px; width: 100%; max-width: 480px; max-height: 92vh; overflow: auto; padding: 22px; }
+  .modal h2 { font-family: var(--head); margin: 0 0 14px; font-size: 18px; }
+  .f { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .f label { font-size: 13px; font-weight: 500; }
+  .f input, .f select, .f textarea { border: 1px solid #D1D5DB; border-radius: 8px; padding: 9px 10px; background: #fff; width: 100%; }
+  .f input[aria-invalid=true], .f select[aria-invalid=true] { border-color: #DC2626; }
+  .f .e { color: var(--bad); font-size: 12px; min-height: 0; }
+  .f .h { color: var(--mut); font-size: 12px; }
+  .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .login { max-width: 380px; margin: 12vh auto; }
+
+  .tabbar { display: none; }
+  @media (max-width: 1000px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .two { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .side { position: static; height: auto; padding: 12px; gap: 8px; flex-direction: row; align-items: center; overflow-x: auto; }
+    .brand { padding: 0 8px 0 4px; }
+    .nav { flex-direction: row; }
+    .nav button { white-space: nowrap; }
+    .side-foot, .lock { display: none; }
+    .main { padding: 16px 16px 32px; }
+    .f2 { grid-template-columns: 1fr; }
+    .tools { flex-direction: column; align-items: stretch; }
+    .tools .row { width: 100%; }
+    .tools input[type=search] { min-width: 0; flex: 1 1 100%; }
+    .tools .btn.pri { width: 100%; }
+    .kpi .v { font-size: 22px; }
+  }
+  @media (max-width: 420px) { .kpis { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast-zone" aria-live="polite"></div>
+
+<script>
+/* ---------- Rôles et droits (simulation de l'exemple Market) ---------- */
+const ROLES = {
+  admin:           { label: 'admin',           tabs: ['overview','orders','catalog','logistics','observability','access'], write: true,  stockEdit: true },
+  catalog_manager: { label: 'catalog_manager', tabs: ['overview','catalog'],                                               write: true,  stockEdit: false },
+  analyst:         { label: 'analyst',         tabs: ['overview','orders','catalog','logistics','observability'],           write: false, stockEdit: false },
+  logistics:       { label: 'logistics',       tabs: ['overview','orders','catalog','logistics'],                          write: false, stockEdit: true }
+};
+const TABS = [
+  { id: 'overview',      label: "Vue d'ensemble",  title: "Vue d'ensemble — temps réel",  sub: 'Semaine 42 · mis à jour en continu' },
+  { id: 'orders',        label: 'Commandes',       title: 'Commandes',                    sub: 'Flux transactionnel — PostgreSQL (schéma orders)' },
+  { id: 'catalog',       label: 'Catalogue',       title: 'Catalogue produits',           sub: 'Store documentaire — MongoDB · CRUD via GraphQL' },
+  { id: 'logistics',     label: 'Logistique',      title: 'Logistique & stocks',          sub: 'Ingestion continue — Kafka vers le Lakehouse' },
+  { id: 'observability', label: 'Observabilité',   title: 'Observabilité plateforme',     sub: 'Microservices, API & streaming' },
+  { id: 'access',        label: 'Accès & rôles',   title: 'Accès & rôles',                sub: 'Bonus — service Auth (schéma PostgreSQL auth)' }
+];
+const CATEGORIES = ['Audio', 'Chaussures', 'Accessoires', 'Bagagerie', 'Wearable'];
+const EUR = n => (n / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+
+/* ---------- Données de démonstration ---------- */
+const ORDERS = [
+  ['#48291','Claire M.',11489,'Payée','ok','15/10 14:12'], ['#48290','Yanis B.',6400,'En préparation','info','15/10 14:05'],
+  ['#48289','Sophie D.',21290,'Paiement en échec','bad','15/10 13:58'], ['#48288','Marc L.',4530,'Livrée','grey','15/10 13:40'],
+  ['#48287','Inès K.',8999,'Payée','ok','15/10 13:22']
+].map(([ref, client, cents, label, tone, date]) => ({ ref, client, cents, label, tone, date }));
+const WAREHOUSES = [['Entrepôt Paris Nord',91],['Entrepôt Lyon Sud',61],['Entrepôt Lille',78],['Entrepôt Marseille',45]].map(([name, pct]) => ({ name, pct }));
+const SERVICES = [
+  ['API Gateway', 42, 0.1, 'ok'], ['Service Commandes', 58, 0.3, 'ok'], ['Service Stock', 49, 0.2, 'ok'], ['Service Catalogue', 71, 0.2, 'ok'],
+  ['Service Auth', 36, 0.1, 'ok'], ['Pipeline Kafka — clickstream', 120, 0, 'ok'], ['Service Paiement', 134, 1.8, 'warn']
+].map(([name, ms, err, st]) => ({ name, ms, err, st }));
+const HOURLY = [['08h',30],['09h',42],['10h',52],['11h',68],['12h',82],['13h',96],['14h',110],['15h',104],['16h',92],['17h',112],['18h',116],['19h',74]];
+const STOCK_WATCH = [['Casque audio Aria X', 12, 40], ['Sneakers Urban Run 42', 8, 15], ['Chargeur rapide 65 W', 34, 22], ['Écouteurs sport Loop', 51, 18]];
+const ALERTS = [
+  ['#DC2626','Rupture de stock imminente — Casque audio Aria X','il y a 2 min'], ['#B45309',"Anomalie paiement — taux d'échec en hausse",'il y a 11 min'],
+  ['#2563EB','Pic de commandes détecté — Île-de-France','il y a 6 min'], ['#2563EB','Panier abandonné à forte valeur — relance déclenchée','il y a 14 min']
+];
+const USERS = [
+  ['admin@market.test', ['admin']], ['catalog@market.test', ['catalog_manager']], ['analyst@market.test', ['analyst']],
+  ['logistics@market.test', ['logistics']], ['svc:orders-api', ['service_account']]
+];
+
+const S = {
+  user: null, tab: 'overview', kpi: 'orders', q: '', cat: '', showOff: false, modal: null, errors: {},
+  kpis: { orders: 12480, revenue: 18432000, stockout: 2.1 },
+  products: [
+    { id: 1, name: 'Casque audio Aria X', category: 'Audio', cents: 8999, stock: 12, active: true, ordered: true },
+    { id: 2, name: 'Sneakers Urban Run 42', category: 'Chaussures', cents: 7400, stock: 8, active: true, ordered: true },
+    { id: 3, name: 'Chargeur rapide 65 W', category: 'Accessoires', cents: 2490, stock: 34, active: true, ordered: true },
+    { id: 4, name: 'Écouteurs sport Loop', category: 'Audio', cents: 3990, stock: 51, active: true, ordered: true },
+    { id: 5, name: 'Sac à dos Transit', category: 'Bagagerie', cents: 5900, stock: 27, active: true, ordered: false },
+    { id: 6, name: 'Montre connectée Pulse', category: 'Wearable', cents: 14900, stock: 6, active: true, ordered: true }
+  ],
+  nextId: 7
+};
+
+/* ---------- Utilitaires ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = s => document.querySelector(s);
+const can = a => !!S.user && ROLES[S.user.role][a];
+function toast(msg, err) {
+  const z = $('#toast-zone'); z.innerHTML = `<div class="toast ${err ? 'err' : ''}" role="status">${esc(msg)}</div>`;
+  clearTimeout(toast.t); toast.t = setTimeout(() => z.innerHTML = '', 3200);
+}
+
+/* ---------- Vues ---------- */
+function viewOverview() {
+  const K = [
+    ['orders', "Commandes aujourd'hui", S.kpis.orders.toLocaleString('fr-FR'), '+8 % vs hier', 'var(--ok)', 'Calculé par fenêtre de 30 s depuis Kafka (Spark Streaming).'],
+    ['revenue', "Chiffre d'affaires du jour", EUR(S.kpis.revenue).replace(/,\d\d/, ''), '+5 % vs hier', 'var(--ok)', 'Somme des commandes payées (service Paiement).'],
+    ['basket', 'Panier moyen', '63,40 €', 'stable', 'var(--mut)', 'Chiffre d’affaires ÷ nombre de commandes.'],
+    ['stockout', 'Taux de rupture de stock', S.kpis.stockout.toFixed(1).replace('.', ',') + ' %', '3 produits critiques', 'var(--warn)', 'Lu avec l’API du service Stock.']
+  ];
+  const sel = K.find(k => k[0] === S.kpi);
+  const bars = HOURLY.map(([h, v]) => `<div class="bar ${h === '18h' ? 'peak' : ''}"><b style="height:${v}px"></b>${h}</div>`).join('');
+  const stock = STOCK_WATCH.map(([n, s, r]) => {
+    const t = s <= 12 ? ['p-bad', 'Critique'] : s <= 34 ? ['p-warn', 'Attention'] : ['p-grey', 'Sous surveillance'];
+    return `<tr><td><b>${esc(n)}</b></td><td class="mono">${s}</td><td class="mono">${r} / h</td><td><span class="pill ${t[0]}">${t[1]}</span></td></tr>`;
+  }).join('');
+  const al = ALERTS.map(([c, t, w]) => `<div class="it"><span class="dot" style="background:${c};margin-top:5px"></span><div>${esc(t)}<small>${w}</small></div></div>`).join('');
+  return `
+    <div class="grid kpis">${K.map(k => `<button class="kpi ${S.kpi === k[0] ? 'sel' : ''}" data-act="kpi" data-id="${k[0]}"><span class="l">${k[1]}</span><span class="v" id="kv-${k[0]}">${k[2]}</span><span class="d" style="color:${k[4]}">${k[3]}</span></button>`).join('')}</div>
+    <div class="detail" aria-live="polite"><b>${sel[1]}</b> — ${sel[5]}</div>
+    <div class="grid two">
+      <div class="grid" style="align-content:start">
+        <div class="card"><h2>Commandes par heure — aujourd'hui</h2><div class="bars">${bars}</div></div>
+        <div class="card"><h2>Produits en tension de stock</h2><div class="scroll"><table class="tbl"><thead><tr><th>Produit</th><th>Stock restant</th><th>Vente / h</th><th>Statut</th></tr></thead><tbody>${stock}</tbody></table></div></div>
+      </div>
+      <div class="card" style="align-self:start"><h2>Alertes temps réel</h2><div class="list">${al}</div></div>
+    </div>`;
+}
+function viewOrders() {
+  const rows = ORDERS.map(o => `<tr><td class="mono">${o.ref}</td><td><b>${esc(o.client)}</b></td><td class="mono">${EUR(o.cents)}</td><td><span class="pill p-${o.tone}">${o.label}</span></td><td style="color:var(--mut)">${o.date}</td></tr>`).join('');
+  return `<div class="card"><h2>Commandes récentes</h2><div class="scroll"><table class="tbl"><thead><tr><th>Référence</th><th>Client</th><th>Montant</th><th>Statut</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="sub">Lecture : admin, analyst, logistics. Création d'une commande : admin ou compte de service seulement.</p></div>`;
+}
+function viewCatalog() {
+  const q = S.q.trim().toLowerCase();
+  const list = S.products.filter(p => (S.showOff || p.active) && (!S.cat || p.category === S.cat) && (!q || p.name.toLowerCase().includes(q)));
+  const w = can('write');
+  const cards = list.map(p => `
+    <div class="prod ${p.active ? '' : 'off'}">
+      <h3>${esc(p.name)}</h3><div class="c">${esc(p.category)} · <span class="mono">#${p.id}</span> ${p.active ? '' : '<span class="pill p-grey">archivé</span>'}</div>
+      <div class="pr"><span class="mono"><b>${EUR(p.cents)}</b></span><span class="c">Stock ${p.stock}</span></div>
+      ${w ? `<div class="row" style="margin-top:6px">
+        <button class="btn sm" data-act="edit" data-id="${p.id}">Modifier</button>
+        <button class="btn sm" data-act="toggle" data-id="${p.id}">${p.active ? 'Archiver' : 'Réactiver'}</button>
+        <button class="btn sm dng" data-act="del" data-id="${p.id}">Supprimer</button></div>` : ''}
+    </div>`).join('');
+  return `
+    <div class="card">
+      <div class="row space tools" style="margin-bottom:14px">
+        <div class="row" style="flex:1;min-width:0">
+          <input type="search" id="q" placeholder="Rechercher un produit" value="${esc(S.q)}" aria-label="Rechercher un produit">
+          <select id="cat" aria-label="Catégorie"><option value="">Toutes catégories</option>${CATEGORIES.map(c => `<option ${S.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+          ${w ? `<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="off" ${S.showOff ? 'checked' : ''}> Voir les archivés</label>` : ''}
+        </div>
+        ${w ? '<button class="btn pri" data-act="new">+ Nouveau produit</button>' : ''}
+      </div>
+      ${w ? '' : '<div class="note" style="margin-bottom:14px">Lecture seule : seuls les rôles admin et catalog_manager peuvent créer, modifier ou supprimer un produit (403 sinon).</div>'}
+      ${list.length ? `<div class="pgrid">${cards}</div>` : '<p class="sub">Aucun produit ne correspond.</p>'}
+      <p class="sub" style="margin-top:14px">${list.length} produit(s) affiché(s). Un produit déjà commandé ne se supprime pas : on l'archive.</p>
+    </div>`;
+}
+function viewLogistics() {
+  const rows = WAREHOUSES.map(w => {
+    const t = w.pct > 90 ? ['p-warn', 'Saturation proche', 'var(--warn)'] : ['p-ok', 'Nominal', '#15803D'];
+    return `<tr><td><b>${w.name}</b></td><td style="min-width:140px"><div class="track"><div class="fill" style="width:${w.pct}%;background:${t[2]}"></div></div></td><td class="mono">${w.pct} %</td><td><span class="pill ${t[0]}">${t[1]}</span></td></tr>`;
+  }).join('');
+  return `<div class="card"><h2>Entrepôts — taux de remplissage (stock ÷ capacité)</h2><div class="scroll"><table class="tbl"><thead><tr><th>Entrepôt</th><th>Remplissage</th><th></th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="sub">Alerte au-dessus de 90 %. ${can('stockEdit') ? 'Votre rôle peut modifier le stock.' : 'Votre rôle ne peut pas modifier le stock.'}</p></div>`;
+}
+function viewObs() {
+  const rows = SERVICES.map(s => `<tr><td><span class="dot" style="background:${s.st === 'ok' ? 'var(--ok)' : 'var(--warn)'}"></span><b>${s.name}</b></td><td class="mono" id="lat-${esc(s.name)}">${s.ms} ms</td><td class="mono">${s.err ? s.err.toString().replace('.', ',') + ' %' : '3 240 msg/s'}</td><td style="font-weight:500;color:${s.st === 'ok' ? 'var(--ok)' : 'var(--warn)'}">${s.st === 'ok' ? 'OK' : 'Dégradé'}</td></tr>`).join('');
+  return `<div class="card"><h2>Services & pipelines — santé en direct</h2><div class="scroll"><table class="tbl"><thead><tr><th>Service / pipeline</th><th>Latence</th><th>Erreur / débit</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+function viewAccess() {
+  const ru = USERS.map(([e, r]) => `<tr><td class="mono">${e}</td><td>${r.map(x => `<span class="pill p-info">${x}</span>`).join(' ')}</td></tr>`).join('');
+  const feats = [['Lire le catalogue','1111'],['Créer / modifier / supprimer un produit','1100'],['Lire les commandes','1011'],['Lire les entrepôts','1011'],['Modifier le stock','1001'],['Gérer utilisateurs et rôles','1000']];
+  const m = feats.map(([n, v]) => `<tr><td>${n}</td>${[...v].map(c => `<td style="text-align:center">${c === '1' ? '<span class="pill p-ok">oui</span>' : '<span style="color:#9CA3AF">—</span>'}</td>`).join('')}</tr>`).join('');
+  return `<div class="grid two">
+    <div class="card"><h2>Matrice des droits</h2><div class="scroll"><table class="tbl"><thead><tr><th>Action</th><th>admin</th><th>catalog_<wbr>manager</th><th>analyst</th><th>logistics</th></tr></thead><tbody>${m}</tbody></table></div>
+    <p class="sub">Le rôle <span class="mono">service_account</span> est un jeton court entre services, pas un compte de connexion.</p></div>
+    <div class="card" style="align-self:start"><h2>Utilisateurs (auth.users)</h2><div class="scroll"><table class="tbl"><thead><tr><th>Email</th><th>Rôle</th></tr></thead><tbody>${ru}</tbody></table></div></div></div>`;
+}
+
+/* ---------- Formulaire produit (create / update) ---------- */
+function modalHtml() {
+  const f = S.modal; if (!f) return '';
+  const e = S.errors, bad = k => e[k] ? 'aria-invalid="true"' : '';
+  const err = k => `<div class="e" id="e-${k}">${e[k] ? esc(e[k]) : ''}</div>`;
+  return `<div class="back" data-act="close-bg"><form class="modal" id="pform" role="dialog" aria-modal="true" aria-label="${f.id ? 'Modifier' : 'Nouveau'} produit" novalidate>
+    <h2>${f.id ? 'Modifier le produit' : 'Nouveau produit'}</h2>
+    <div class="f"><label for="f-name">Nom *</label><input id="f-name" name="name" maxlength="80" value="${esc(f.name)}" ${bad('name')}>${err('name')}</div>
+    <div class="f2">
+      <div class="f"><label for="f-cat">Catégorie *</label><select id="f-cat" name="category" ${bad('category')}><option value="">Choisir…</option>${CATEGORIES.map(c => `<option ${f.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>${err('category')}</div>
+      <div class="f"><label for="f-price">Prix (€) *</label><input id="f-price" name="price" inputmode="decimal" value="${esc(f.price)}" placeholder="89,90" ${bad('price')}>${err('price')}</div>
+    </div>
+    <div class="f"><label for="f-stock">${f.id ? 'Stock (géré par le service Stock)' : 'Stock initial *'}</label><input id="f-stock" name="stock" inputmode="numeric" value="${esc(f.stock)}" ${f.id ? 'disabled' : ''} ${bad('stock')}>${err('stock')}${f.id ? '' : '<div class="h">Crée aussi la ligne de stock (saga : le produit est annulé si le stock échoue).</div>'}</div>
+    <div class="row space" style="margin-top:8px"><button type="button" class="btn" data-act="close">Annuler</button><button class="btn pri" type="submit">${f.id ? 'Enregistrer' : 'Créer le produit'}</button></div>
+  </form></div>`;
+}
+function validate(f) {
+  const e = {}, price = parseFloat(String(f.price).replace(',', '.'));
+  if (!f.name.trim()) e.name = 'Le nom est obligatoire.'; else if (f.name.trim().length < 3) e.name = '3 caractères minimum.';
+  if (!CATEGORIES.includes(f.category)) e.category = 'Choisissez une catégorie.';
+  if (!(price > 0) || !isFinite(price)) e.price = 'Entrez un prix supérieur à 0 (ex. 89,90).';
+  if (!f.id && !(/^\d+$/.test(String(f.stock).trim()))) e.stock = 'Entrez un nombre entier (0 ou plus).';
+  return [e, price];
+}
+function saveProduct(f) {
+  const [e, price] = validate(f); S.errors = e;
+  if (Object.keys(e).length) { render(); const k = Object.keys(e)[0]; const el = $(`[name=${k}]`); if (el) el.focus(); return; }
+  if (!can('write')) return toast('403 — rôle insuffisant', true);
+  const cents = Math.round(price * 100);
+  if (f.id) { Object.assign(S.products.find(p => p.id === f.id), { name: f.name.trim(), category: f.category, cents }); toast('Produit modifié (updateProduct)'); }
+  else { S.products.unshift({ id: S.nextId++, name: f.name.trim(), category: f.category, cents, stock: parseInt(f.stock, 10), active: true, ordered: false }); toast('Produit créé avec sa ligne de stock (createProduct)'); }
+  S.modal = null; S.errors = {}; render();
+}
+
+/* ---------- Rendu ---------- */
+function loginHtml() {
+  return `<div class="card login"><div class="brand" style="color:var(--ink);padding:0 0 4px">Market</div><p class="sub" style="margin:0 0 16px">Connexion simulée : choisissez un compte de démonstration (mot de passe fictif).</p>
+    ${Object.keys(ROLES).map(r => `<button class="btn" style="display:block;width:100%;text-align:left;margin-bottom:8px" data-act="login" data-id="${r}"><b>${r}</b><br><span class="sub">${USERS.find(u => u[1][0] === r)[0]}</span></button>`).join('')}</div>`;
+}
+function render() {
+  const root = $('#root');
+  if (!S.user) { root.innerHTML = loginHtml(); return; }
+  const allowed = ROLES[S.user.role].tabs;
+  if (!allowed.includes(S.tab)) S.tab = allowed[0];
+  const t = TABS.find(x => x.id === S.tab);
+  const nav = TABS.map(n => { const ok = allowed.includes(n.id); return `<button class="${n.id === S.tab ? 'on' : ''}" data-act="tab" data-id="${n.id}" ${ok ? '' : 'disabled aria-disabled="true" style="opacity:.45;cursor:not-allowed"'}>${n.label}${ok ? '' : '<span class="lock">403</span>'}</button>`; }).join('');
+  const body = { overview: viewOverview, orders: viewOrders, catalog: viewCatalog, logistics: viewLogistics, observability: viewObs, access: viewAccess }[S.tab]();
+  root.innerHTML = `<div class="app"><aside class="side"><div class="brand">Market</div><nav class="nav" aria-label="Onglets">${nav}</nav><div class="side-foot">Plateforme Data<br>Maquette pédagogique</div></aside>
+    <main class="main"><div class="top"><div><h1 class="title">${t.title}</h1><div class="sub">${t.sub}</div></div>
+      <div class="who"><span class="live"><i></i>En direct</span><label for="role">Connecté :</label><select id="role">${Object.keys(ROLES).map(r => `<option ${r === S.user.role ? 'selected' : ''}>${r}</option>`).join('')}</select><button class="btn sm" data-act="logout">Déconnexion</button></div></div>
+      ${body}</main></div>${modalHtml()}`;
+}
+
+/* ---------- Événements ---------- */
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, id = b.dataset.id;
+  if (a === 'close-bg' && ev.target !== b) return;
+  if (a === 'login') { S.user = { role: id }; S.tab = 'overview'; render(); }
+  else if (a === 'logout') { S.user = null; S.modal = null; render(); }
+  else if (a === 'tab') { S.tab = id; render(); }
+  else if (a === 'kpi') { S.kpi = id; render(); }
+  else if (a === 'new') { S.modal = { id: null, name: '', category: '', price: '', stock: '' }; S.errors = {}; render(); $('#f-name').focus(); }
+  else if (a === 'edit') { const p = S.products.find(x => x.id == id); S.modal = { id: p.id, name: p.name, category: p.category, price: (p.cents / 100).toFixed(2).replace('.', ','), stock: p.stock }; S.errors = {}; render(); $('#f-name').focus(); }
+  else if (a === 'close' || a === 'close-bg') { S.modal = null; S.errors = {}; render(); }
+  else if (a === 'toggle') { const p = S.products.find(x => x.id == id); p.active = !p.active; toast(p.active ? 'Produit réactivé' : 'Produit archivé (status = inactive)'); render(); }
+  else if (a === 'del') {
+    const p = S.products.find(x => x.id == id);
+    if (p.ordered) return toast('Refusé : « ' + p.name + ' » a déjà été commandé. Archivez-le plutôt.', true);
+    if (confirm('Supprimer « ' + p.name + ' » ?')) { S.products = S.products.filter(x => x !== p); toast('Produit supprimé (stock supprimé aussi)'); render(); }
+  }
+});
+document.addEventListener('submit', ev => {
+  if (ev.target.id !== 'pform') return; ev.preventDefault();
+  const d = new FormData(ev.target), f = S.modal;
+  f.name = d.get('name') || ''; f.category = d.get('category') || ''; f.price = d.get('price') || ''; if (!f.id) f.stock = d.get('stock') || '';
+  saveProduct(f);
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'q') { S.q = ev.target.value; const pos = ev.target.selectionStart; render(); const el = $('#q'); el.focus(); el.setSelectionRange(pos, pos); }
+});
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'role') { S.user.role = ev.target.value; render(); toast('Rôle : ' + S.user.role); }
+  else if (ev.target.id === 'cat') { S.cat = ev.target.value; render(); }
+  else if (ev.target.id === 'off') { S.showOff = ev.target.checked; render(); }
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && S.modal) { S.modal = null; S.errors = {}; render(); } });
+
+/* ---------- Temps réel simulé : met à jour les chiffres sans re-rendre la page ---------- */
+setInterval(() => {
+  if (!S.user) return;
+  S.kpis.orders += Math.floor(Math.random() * 6) + 1;
+  S.kpis.revenue += (Math.floor(Math.random() * 6) + 1) * 6300;
+  S.kpis.stockout = Math.max(1.8, Math.min(2.6, S.kpis.stockout + (Math.random() - .5) * .1));
+  const o = $('#kv-orders'), r = $('#kv-revenue'), s = $('#kv-stockout');
+  if (o) o.textContent = S.kpis.orders.toLocaleString('fr-FR');
+  if (r) r.textContent = EUR(S.kpis.revenue).replace(/,\d\d/, '');
+  if (s) s.textContent = S.kpis.stockout.toFixed(1).replace('.', ',') + ' %';
+}, 2500);
+
+render();
+</script>
+</body>
+</html>

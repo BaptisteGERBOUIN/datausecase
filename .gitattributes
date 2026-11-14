@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+# Fichiers binaires : ne jamais toucher aux fins de ligne
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.pptx binary
+*.docx binary
+*.odt binary
+*.parquet binary
