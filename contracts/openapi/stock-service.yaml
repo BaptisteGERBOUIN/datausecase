@@ -1,0 +1,367 @@
+# =====================================================================
+# Market — contrat OpenAPI du service Stock (v1)
+# Écrit AVANT le code (contract-first) : le code FastAPI devra le respecter.
+# Toute modification de ce fichier = changement de contrat (à signaler).
+# =====================================================================
+openapi: 3.0.3
+
+info:
+  title: Market - service Stock
+  version: 1.0.0
+  description: |
+    Quantités en stock, entrepôts, réservation et libération de stock (Saga).
+    Règle : un produit est rangé dans un seul entrepôt (product_id = clé du stock).
+    Les montants n'apparaissent pas ici : le stock ne manipule que des quantités.
+
+servers:
+  - url: http://localhost:8000          # via la gateway Kong (cible)
+    description: Gateway Kong
+  - url: http://localhost:8002          # service en direct (développement)
+    description: Service Stock en direct
+
+# Par défaut, TOUTES les routes exigent un jeton JWT (sauf /health, qui l'annule).
+security:
+  - bearerAuth: []
+
+tags:
+  - name: entrepôts
+  - name: stock
+  - name: réservations
+    description: Appelées par orders-service pendant la Saga
+  - name: observabilité
+
+paths:
+
+  /health:
+    get:
+      tags: [observabilité]
+      summary: Sonde de vie
+      security: []                      # route publique : pas de jeton
+      responses:
+        "200":
+          description: Le service répond
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /v1/warehouses:
+    get:
+      tags: [entrepôts]
+      summary: Liste des entrepôts avec leur taux de remplissage
+      description: "Rôles autorisés : admin, analyst, logistics."
+      responses:
+        "200":
+          description: Liste des entrepôts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Warehouse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /v1/inventory/{product_id}:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      tags: [stock]
+      summary: Stock d'un produit
+      description: "Rôles autorisés : admin, analyst, logistics, service_account."
+      responses:
+        "200":
+          description: Ligne de stock du produit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [stock]
+      summary: Définir le stock d'un produit (création ou réassort)
+      description: |
+        Remplace la quantité (et l'entrepôt) du produit. Crée la ligne si elle n'existe pas.
+        Rôles autorisés : admin, logistics, service_account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockUpdate"
+      responses:
+        "200":
+          description: Stock mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Entrepôt inconnu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /v1/reservations:
+    post:
+      tags: [réservations]
+      summary: Réserver le stock d'une commande (étape 2 de la Saga)
+      description: |
+        Réserve TOUS les articles d'une commande, ou AUCUN (une seule transaction).
+        Idempotent : order_id sert de clé d'idempotence. Rejouer la même réservation
+        renvoie 200 avec la réservation existante, sans décrémenter une 2e fois.
+        Rôles autorisés : admin, service_account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservationRequest"
+      responses:
+        "201":
+          description: Stock réservé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "200":
+          description: Réservation déjà faite pour cette commande (rejeu idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Un des produits n'a pas de ligne de stock
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Stock insuffisant pour au moins un article (rien n'est réservé)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /v1/reservations/{order_id}/release:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      tags: [réservations]
+      summary: Rendre le stock d'une commande (compensation de la Saga)
+      description: |
+        Appelé si le paiement échoue : remet les quantités réservées en stock.
+        Idempotent : libérer deux fois ne rend le stock qu'une fois.
+        Rôles autorisés : admin, service_account.
+      responses:
+        "200":
+          description: Stock rendu (ou déjà rendu, rejeu idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Aucune réservation pour cette commande
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+components:
+
+  securitySchemes:
+    bearerAuth:                         # en-tête : Authorization: Bearer <jeton>
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ProductId:
+      name: product_id
+      in: path
+      required: true
+      description: Identifiant du produit (référence MongoDB catalog.product_id)
+      schema:
+        type: integer
+        minimum: 1
+    OrderId:
+      name: order_id
+      in: path
+      required: true
+      description: Identifiant de la commande (référence orders.orders.id)
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    Health:
+      type: object
+      required: [service, status]
+      properties:
+        service:
+          type: string
+          example: stock-service
+        status:
+          type: string
+          example: ok
+
+    Warehouse:
+      type: object
+      required: [id, name, capacity_units, used_units, fill_rate]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Entrepôt Paris
+        capacity_units:
+          type: integer
+          minimum: 0
+          example: 500
+        used_units:
+          type: integer
+          minimum: 0
+          description: Somme des quantités en stock dans cet entrepôt
+          example: 425
+        fill_rate:
+          type: number
+          format: float
+          minimum: 0
+          description: used_units / capacity_units (0.85 = 85 %). Alerte au-delà de 0.9
+          example: 0.85
+
+    StockItem:
+      type: object
+      required: [product_id, warehouse_id, quantity]
+      properties:
+        product_id:
+          type: integer
+          example: 3
+        warehouse_id:
+          type: integer
+          example: 1
+        quantity:
+          type: integer
+          minimum: 0
+          example: 12
+
+    StockUpdate:
+      type: object
+      required: [warehouse_id, quantity]
+      properties:
+        warehouse_id:
+          type: integer
+          minimum: 1
+          example: 1
+        quantity:
+          type: integer
+          minimum: 0
+          example: 12
+
+    ReservationItem:
+      type: object
+      required: [product_id, quantity]
+      properties:
+        product_id:
+          type: integer
+          minimum: 1
+          example: 3
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+
+    ReservationRequest:
+      type: object
+      required: [order_id, items]
+      properties:
+        order_id:
+          type: integer
+          minimum: 1
+          description: Clé d'idempotence de la réservation
+          example: 42
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ReservationItem"
+
+    Reservation:
+      type: object
+      required: [order_id, status, items]
+      properties:
+        order_id:
+          type: integer
+          example: 42
+        status:
+          type: string
+          enum: [reserved, released]
+          example: reserved
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservationItem"
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Code stable, lisible par un programme
+          example: INSUFFICIENT_STOCK
+        message:
+          type: string
+          description: Explication pour un humain
+          example: Stock insuffisant pour le produit 3 (demandé 5, disponible 2)
+
+  responses:
+    Unauthorized:
+      description: Jeton absent, invalide ou expiré (normalement bloqué par Kong)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Jeton valide mais rôle non autorisé
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ValidationError:
+      description: Corps de requête invalide (champ manquant, quantité négative...)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 
 from app.core.config import settings
+from app.routers import warehouses
 
 app = FastAPI(title="Market - service Stock", version="1.0.0")
 
@@ -12,4 +13,5 @@ def health() -> dict:
     return {"service": settings.service_name, "status": "ok"}
 
 
-# Les routers /v1/... seront branchés ici (app.include_router(...)).
+# Les routers /v1/... (un fichier par ressource dans app/routers/)
+app.include_router(warehouses.router)
