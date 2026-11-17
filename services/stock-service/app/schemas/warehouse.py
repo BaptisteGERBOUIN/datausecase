@@ -8,10 +8,7 @@ from pydantic import BaseModel, Field
 
 
 class WarehouseOut(BaseModel):
-    # TODO A : recopier les 5 champs du schéma Warehouse du contrat (stock-service.yaml).
-    #   Types Python : integer → int, string → str, number → float.
-    #   "minimum: 0" du contrat → Field(ge=0)   (ge = greater or equal, ≥)
-    #   Exemple pour le 1er champ :
+    # "minimum: 0" du contrat → Field(ge=0)   (ge = greater or equal, ≥)
     id: int
     name: str
     capacity_units: int = Field(ge=0, description='Nombre d\'éléments')

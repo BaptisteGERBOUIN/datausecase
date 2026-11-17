@@ -11,14 +11,9 @@ from app.schemas.warehouse import WarehouseOut
 
 def compute_fill_rate(used_units: int, capacity_units: int) -> float:
     """Taux de remplissage : 0.85 = 85 %. Un entrepôt de capacité 0 est à 0 (pas de division par zéro)."""
-    # TODO C : la règle métier, en 3 lignes.
-    #   1) si la capacité est ≤ 0 → renvoyer 0.0 (sinon ZeroDivisionError fait planter la route)
-    #   2) sinon → used_units / capacity_units, arrondi à 4 décimales (round(x, 4))
-    #   Les tests de tests/test_warehouse_service.py te disent si c'est juste.
     if capacity_units <= 0:
         return 0.0
-    else:
-        return round(used_units / capacity_units, 4)
+    return round(used_units / capacity_units, 4)
 
 
 def list_warehouses(session: Session) -> list[WarehouseOut]:

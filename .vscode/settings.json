@@ -1,0 +1,6 @@
+{
+  // Python du service Stock (venv créé dans services/stock-service/.venv)
+  "python.defaultInterpreterPath": "${workspaceFolder}/services/stock-service/.venv/Scripts/python.exe",
+  // Pour que Pylance trouve "from app...." alors que le dossier ouvert est la racine du dépôt
+  "python.analysis.extraPaths": ["${workspaceFolder}/services/stock-service"]
+}

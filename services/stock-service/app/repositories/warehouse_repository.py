@@ -24,10 +24,9 @@ def list_with_used_units(session: Session) -> list[tuple[Warehouse, int]]:
     """
     used_units = func.coalesce(func.sum(Stock.quantity), 0)
     query = (
-        select(Warehouse, used_units).outerjoin(Stock, Stock.warehouse_id == Warehouse.id).group_by(Warehouse.id).order_by(Warehouse.id)
-        # TODO B : traduire le SQL de la docstring, une méthode par mot-clé SQL :
-        #   LEFT JOIN ... ON ...  → .outerjoin(Table, condition)   condition : Stock.warehouse_id == Warehouse.id
-        #   GROUP BY w.id         → .group_by(...)
-        #   ORDER BY w.id         → .order_by(...)
+        select(Warehouse, used_units)
+        .outerjoin(Stock, Stock.warehouse_id == Warehouse.id)  # LEFT JOIN
+        .group_by(Warehouse.id)
+        .order_by(Warehouse.id)
     )
     return [(warehouse, used) for warehouse, used in session.execute(query).all()]
