@@ -30,3 +30,7 @@ def list_with_used_units(session: Session) -> list[tuple[Warehouse, int]]:
         .order_by(Warehouse.id)
     )
     return [(warehouse, used) for warehouse, used in session.execute(query).all()]
+
+
+def exists(session: Session, warehouse_id: int) -> bool:
+    return session.get(Warehouse, warehouse_id) is not None

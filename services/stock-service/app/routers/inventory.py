@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Path
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
-from app.schemas.stock import StockItem
+from app.schemas.stock import StockItem, StockUpdate
 from app.services import stock_service
 
 router = APIRouter(prefix="/v1", tags=["stock"])
@@ -14,3 +14,12 @@ def get_stock(
     session: Session = Depends(get_session), # ici, on demande à FastAPI de fournir une connexion à la base, puis de la fermer
 ) -> StockItem:
     return stock_service.get_stock(session, product_id)
+
+
+@router.put("/inventory/{product_id}", response_model=StockItem, summary="Définir le stock d'un produit")
+def set_stock(
+    body: StockUpdate,
+    product_id: int = Path(ge=1),
+    session: Session = Depends(get_session),
+) -> StockItem:
+    return stock_service.set_stock(session, product_id, body)

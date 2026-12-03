@@ -11,7 +11,7 @@
   - chargeur → puissance (W)
   - câble → longueur (m)
 - 20 à 30 produits, dont **3 ou 4 à plus de 200 €** (démo du paiement refusé).
-- Prix en **centimes** partout.
+- Argent en **euros**, `NUMERIC(10,2)` dans PostgreSQL (décidé le 02/12/2026).
 
 ### Calibrage des données pour que la démo réagisse vite
 - [ ] 2 ou 3 produits « stars » avec un **stock bas** (ex. souris gaming à 15 unités) → alerte rupture en quelques secondes.
