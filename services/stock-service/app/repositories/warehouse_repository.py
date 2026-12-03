@@ -1,4 +1,4 @@
-"""Accès à la base pour les entrepôts (= le "repository" en Java).
+"""Accès à la base pour les entrepôts
 
 Règle : SEUL le repository écrit des requêtes SQL. Il renvoie des données
 brutes ; il ne calcule rien de "métier" (c'est le rôle de la couche services).

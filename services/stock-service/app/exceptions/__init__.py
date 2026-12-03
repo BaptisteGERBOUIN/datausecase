@@ -30,8 +30,6 @@ class StockNotFoundError(AppError):
 
 
 class WarehouseNotFoundError(AppError):
-    # TODO A1-1 : sur le modèle de StockNotFoundError, statut 404 et code "WAREHOUSE_NOT_FOUND".
-    #   (servira à l'étape A2, pour le PUT vers un entrepôt inconnu)
     status_code = 404
     code = "WAREHOUSE_NOT_FOUND"
 

@@ -13,8 +13,6 @@ from app.services import warehouse_service
 # prefix="/v1" : toutes les routes de ce fichier commencent par /v1 (versionnement)
 router = APIRouter(prefix="/v1", tags=["entrepôts"])
 
-
-# Étape auth (plus tard) : réserver aux rôles admin, analyst, logistics → 401/403
 @router.get("/warehouses", response_model=list[WarehouseOut], summary="Récupérer la liste d'entrepôts")
 def list_warehouses(session: Session = Depends(get_session)) -> list[WarehouseOut]:
     return warehouse_service.list_warehouses(session)

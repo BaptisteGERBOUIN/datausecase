@@ -1,12 +1,8 @@
--- =====================================================================
--- Market — schéma "orders" (service Commandes)
--- Tables : customers, orders, order_items
--- Script idempotent : peut être relancé sans erreur.
--- =====================================================================
+-- Service Commandes
 
 CREATE SCHEMA IF NOT EXISTS orders;
 
--- Clients du site (≠ auth.users : aucun lien entre eux)
+-- Clients du site
 CREATE TABLE IF NOT EXISTS orders.customers (
     id    serial PRIMARY KEY,
     name  text NOT NULL,

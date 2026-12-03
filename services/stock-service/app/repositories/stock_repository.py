@@ -10,9 +10,6 @@ def get_by_product_id(session: Session, product_id: int) -> Stock | None:
     SQL équivalent :
         SELECT * FROM inventory.stock WHERE product_id = :product_id;
 
-    product_id est la clé primaire de Stock : session.get(Modèle, clé) fait exactement ça
-    et renvoie None (pas d'exception) si rien ne correspond.
+    product_id est la clé primaire de Stock : session.get(Modèle, clé) fait exactement ça et renvoie None (pas d'exception) si rien ne correspond.
     """
-    # TODO A1-4 : une ligne.
-
     return session.get(Stock, product_id)

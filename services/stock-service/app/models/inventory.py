@@ -27,7 +27,7 @@ class Stock(Base):
     __tablename__ = "stock"
     __table_args__ = {"schema": SCHEMA}
 
-    # Un produit = une ligne = un seul entrepôt (décision du 15/11/2026)
+    # Un produit = une ligne = un seul entrepôt
     product_id: Mapped[int] = mapped_column(primary_key=True)
     warehouse_id: Mapped[int] = mapped_column(ForeignKey(f"{SCHEMA}.warehouses.id"))
     quantity: Mapped[int]

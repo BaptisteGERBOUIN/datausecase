@@ -1,4 +1,4 @@
-"""Connexion à PostgreSQL (plomberie commune à tous les repositories).
+"""Connexion à PostgreSQL.
 
 - get_engine() : crée UNE fois le "moteur" SQLAlchemy (un pool de connexions réutilisées).
 - get_session() : donne une session par requête HTTP, puis la ferme quoi qu'il arrive.
@@ -20,14 +20,12 @@ from app.core.config import settings
 def get_engine() -> Engine:
     if not settings.database_url:
         raise RuntimeError("DATABASE_URL n'est pas défini (voir .env.example)")
-    # pool_pre_ping : teste la connexion avant de s'en servir
-    # (utile si PostgreSQL a redémarré entre deux requêtes)
     return create_engine(settings.database_url, pool_pre_ping=True)
 
 
 def get_session() -> Iterator[Session]:
     session = sessionmaker(bind=get_engine())()
     try:
-        yield session          # la route utilise la session...
+        yield session          #on prete la session à la route
     finally:
-        session.close()        # ...puis on rend la connexion au pool, même en cas d'erreur
+        session.close()        # on rend la session / connexion au pool même en cas d'erreur

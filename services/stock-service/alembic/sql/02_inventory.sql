@@ -1,8 +1,4 @@
--- =====================================================================
--- Market — schéma "inventory" (service Stock)
--- Tables : warehouses, stock
--- Script idempotent : peut être relancé sans erreur.
--- =====================================================================
+-- service Stock
 
 CREATE SCHEMA IF NOT EXISTS inventory;
 
@@ -11,7 +7,6 @@ CREATE TABLE IF NOT EXISTS inventory.warehouses (
     name           text    NOT NULL,
     capacity_units integer NOT NULL CHECK (capacity_units >= 0)
 );
-
 -- Stock (N lignes de stock -> 1 entrepôt)
 -- ATTENTION : sur le schéma, seule product_id est marquée PK.
 -- On suit le schéma à la lettre : 1 ligne de stock par produit.

@@ -1,8 +1,4 @@
--- =====================================================================
--- Market — schéma "auth" (service Auth, bonus)
--- Tables : users, roles, user_roles
--- Script idempotent : peut être relancé sans erreur.
--- =====================================================================
+-- service Auth, bonus
 
 CREATE SCHEMA IF NOT EXISTS auth;
 
@@ -10,8 +6,8 @@ CREATE SCHEMA IF NOT EXISTS auth;
 CREATE TABLE IF NOT EXISTS auth.users (
     id            serial PRIMARY KEY,
     email         text        NOT NULL UNIQUE,
-    password_hash text        NOT NULL,
-    is_active     boolean     NOT NULL DEFAULT true,
+    password_hash text        NOT NULL, --on stocke jamais de mdp mais un hash
+    is_active     boolean     NOT NULL DEFAULT true, -- pour désactiver un compte sans le supprimer
     created_at    timestamptz NOT NULL DEFAULT now()
 );
 

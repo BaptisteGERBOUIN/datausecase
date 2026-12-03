@@ -1,8 +1,4 @@
--- =====================================================================
--- Market — schéma "payments" (service Paiement)
--- Tables : payments
--- Script idempotent : peut être relancé sans erreur.
--- =====================================================================
+-- service Paiement
 
 CREATE SCHEMA IF NOT EXISTS payments;
 
