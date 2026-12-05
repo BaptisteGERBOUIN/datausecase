@@ -1,0 +1,254 @@
+openapi: 3.0.3
+info:
+  title: Market - service Commandes
+  version: 1.0.0
+  description: |
+    Crée et lit les commandes. Orchestre les services Catalogue, Stock et Paiement (Saga).
+
+    Statuts : en_attente, payee, en_preparation, livree, paiement_echec, annulee, compensation_en_attente.
+
+servers:
+  - url: http://localhost:8001
+
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      summary: Sonde de vie et état des circuit breakers
+      security: []
+      responses:
+        "200":
+          description: Le service répond
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /v1/orders:
+    get:
+      summary: Lister les commandes récentes
+      description: "Rôles autorisés : admin, analyst, logistics, service_account."
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/OrderStatus"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Les commandes, de la plus récente à la plus ancienne
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+    post:
+      summary: Créer une commande (lance la Saga)
+      description: |
+        1. lit les prix dans le catalogue ; 2. enregistre la commande ; 3. réserve le stock ; 4. encaisse.
+        Si une étape échoue après la réservation, le stock est rendu.
+        Une commande refusée ou annulée est enregistrée : la réponse est 201 et le statut dit ce qui s'est passé.
+        Idempotent : le même en-tête Idempotency-Key renvoie la même commande (200).
+        Rôles autorisés : admin, service_account.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderRequest"
+      responses:
+        "201":
+          description: Commande créée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "200":
+          description: Commande déjà créée avec cette clé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+
+  /v1/orders/{order_id}:
+    get:
+      summary: Lire une commande
+      description: |
+        Le nom des produits est demandé au catalogue. S'il est en panne, product_name vaut null.
+        Rôles autorisés : admin, analyst, logistics, service_account.
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Commande trouvée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    OrderStatus:
+      type: string
+      enum: [en_attente, payee, en_preparation, livree, paiement_echec, annulee, compensation_en_attente]
+
+    OrderRequest:
+      type: object
+      required: [customer_id, items]
+      properties:
+        customer_id:
+          type: integer
+          minimum: 1
+          example: 1
+        items:
+          type: array
+          minItems: 1
+          description: Un produit ne peut apparaître qu'une fois
+          items:
+            $ref: "#/components/schemas/OrderRequestLine"
+
+    OrderRequestLine:
+      type: object
+      required: [product_id, quantity]
+      properties:
+        product_id:
+          type: integer
+          minimum: 1
+          example: 1
+        quantity:
+          type: integer
+          minimum: 1
+          example: 1
+
+    OrderLine:
+      type: object
+      required: [product_id, quantity, unit_price_cents]
+      properties:
+        product_id:
+          type: integer
+        product_name:
+          type: string
+          nullable: true
+        quantity:
+          type: integer
+        unit_price_cents:
+          type: integer
+
+    Order:
+      type: object
+      required: [id, reference, customer_id, customer_name, status, total_cents, created_at, items]
+      properties:
+        id:
+          type: integer
+          example: 42
+        reference:
+          type: string
+          example: CMD-000042
+        customer_id:
+          type: integer
+        customer_name:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        failure_reason:
+          type: string
+          nullable: true
+          example: PAYMENT_REFUSED
+        total_cents:
+          type: integer
+          example: 24990
+        created_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLine"
+
+    Health:
+      type: object
+      required: [service, status, circuits]
+      properties:
+        service:
+          type: string
+        status:
+          type: string
+        circuits:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [closed, open, half_open]
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: PRODUCT_NOT_FOUND
+        message:
+          type: string
+
+  responses:
+    Error:
+      description: Erreur au format commun
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

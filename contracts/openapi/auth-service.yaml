@@ -1,0 +1,120 @@
+openapi: 3.0.3
+info:
+  title: Market - service Auth
+  version: 1.0.0
+  description: |
+    Vérifie l'identité et délivre les jetons.
+
+    Le jeton d'accès (JWT signé, 15 minutes) contient sub (identifiant), roles et exp. Aucune donnée sensible.
+    Le jeton de renouvellement (7 jours) sert seulement à obtenir un nouveau jeton d'accès.
+
+servers:
+  - url: http://localhost:8005
+
+paths:
+  /health:
+    get:
+      summary: Sonde de vie
+      responses:
+        "200":
+          description: Le service répond
+
+  /v1/auth/login:
+    post:
+      summary: Se connecter avec un email et un mot de passe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Identité vérifiée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tokens"
+        "401":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+
+  /v1/auth/refresh:
+    post:
+      summary: Obtenir de nouveaux jetons sans ressaisir le mot de passe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Nouveaux jetons
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tokens"
+        "401":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+
+components:
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          minLength: 1
+          example: lea.analyste@market.example
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 72
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+          minLength: 1
+
+    Tokens:
+      type: object
+      required: [access_token, refresh_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        token_type:
+          type: string
+          enum: [bearer]
+        expires_in:
+          type: integer
+          description: Durée de vie du jeton d'accès, en secondes
+          example: 900
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: INVALID_CREDENTIALS
+        message:
+          type: string
+
+  responses:
+    Error:
+      description: Erreur au format commun
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

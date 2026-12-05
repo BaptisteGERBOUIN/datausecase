@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     service_name: str = "auth-service"
     database_url: str = ""
     jwt_secret: str = ""
+    jwt_expire_minutes: int = 15
+    refresh_expire_days: int = 7
 
 
 settings = Settings()

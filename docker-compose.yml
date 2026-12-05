@@ -154,6 +154,7 @@ services:
     environment:
       MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       AUTH_SVC_PASSWORD: ${AUTH_SVC_PASSWORD:?définir AUTH_SVC_PASSWORD dans .env}
+      DEMO_USERS_PASSWORD: ${DEMO_USERS_PASSWORD:?définir DEMO_USERS_PASSWORD dans .env}
 
 
   # ===================================================================
@@ -174,6 +175,9 @@ services:
       SERVICE_NAME: orders-service
       DATABASE_URL: postgresql+psycopg://orders_svc:${ORDERS_SVC_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:?définir JWT_SECRET dans .env}
+      CATALOG_URL: http://catalog-service:8004
+      STOCK_URL: http://stock-service:8002
+      PAYMENT_URL: http://payment-service:8003
     ports:
       - "8001:8001"
     healthcheck:
@@ -212,13 +216,23 @@ services:
       <<: *service-healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
 
+  catalog-seed:
+    image: mongo:7.0
+    restart: "no"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - ./services/catalog-service/mongo-init:/scripts:ro
+    command: ["mongosh", "--host", "mongo", "--username", "${MONGO_INITDB_ROOT_USERNAME}", "--password", "${MONGO_INITDB_ROOT_PASSWORD}", "--authenticationDatabase", "admin", "market", "/scripts/init_catalog.js"]
+
   catalog-service:
     build: ./services/catalog-service # pas d'Alembic (MongoDB) : il construit sa propre image
     image: market/catalog-service:dev
     restart: unless-stopped
     depends_on:
-      mongo:
-        condition: service_healthy
+      catalog-seed:
+        condition: service_completed_successfully
     environment:
       SERVICE_NAME: catalog-service
       # authSource=market : le compte catalog_svc a été créé dans la base "market"

@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 
 from app.core.config import settings
+from app.routers import graphql
 
 app = FastAPI(title="Market - service Catalogue", version="1.0.0")
 
@@ -12,4 +13,4 @@ def health() -> dict:
     return {"service": settings.service_name, "status": "ok"}
 
 
-# Les routers /v1/... seront branchés ici (app.include_router(...)).
+app.include_router(graphql.router, prefix="/v1/graphql")

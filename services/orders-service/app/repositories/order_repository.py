@@ -1,0 +1,54 @@
+from datetime import datetime
+
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.models.order import Customer, Order, OrderItem
+
+
+def get_customer(session: Session, customer_id: int) -> Customer | None:
+    return session.get(Customer, customer_id)
+
+
+def get(session: Session, order_id: int) -> Order | None:
+    return session.get(Order, order_id)
+
+
+def find_by_key(session: Session, key: str) -> Order | None:
+    return session.scalar(select(Order).where(Order.idempotency_key == key))
+
+
+def list_recent(session: Session, status: str | None, limit: int) -> list[Order]:
+    query = select(Order).order_by(Order.created_at.desc(), Order.id.desc()).limit(limit)
+    if status:
+        query = query.where(Order.status == status)
+    return list(session.scalars(query))
+
+
+def list_to_recover(session: Session, stale_before: datetime) -> list[Order]:
+    query = select(Order).where(
+        or_(
+            Order.status == "compensation_en_attente",
+            (Order.status == "en_attente") & (Order.created_at < stale_before),
+        )
+    )
+    return list(session.scalars(query))
+
+
+def list_items(session: Session, order_id: int) -> list[OrderItem]:
+    query = select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.product_id)
+    return list(session.scalars(query))
+
+
+def create(session: Session, customer_id: int, key: str, total_cents: int, lines: list[dict]) -> Order:
+    order = Order(customer_id=customer_id, idempotency_key=key, status="en_attente", total_cents=total_cents)
+    session.add(order)
+    session.flush()
+    for line in lines:
+        session.add(OrderItem(order_id=order.id, **line))
+    return order
+
+
+def set_status(session: Session, order: Order, status: str, failure_reason: str | None) -> None:
+    order.status = status
+    order.failure_reason = failure_reason

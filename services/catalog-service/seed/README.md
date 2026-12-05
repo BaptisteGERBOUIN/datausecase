@@ -1,10 +1,6 @@
-# Données du catalogue (MongoDB)
+# MongoDB : initialisation
 
-Remplace `alembic/` pour ce service : MongoDB n'a pas de schéma figé.
-
-À écrire :
-- `init.js` : collection `catalog`, validateur JSON Schema (champs communs obligatoires), index unique sur `product_id`.
-- `products.json` : 20 à 30 accessoires high-tech (casques, enceintes, claviers, souris, chargeurs, câbles),
-  dont 3 ou 4 à plus de 200 € ; `attributes` propres à chaque catégorie. Prix en centimes.
-
-Voir `docs/architecture/saga-batch-streaming.md` pour le calibrage des données de démo.
+| Fichier | Quand il s'exécute |
+|---|---|
+| `seed/00_create_user.js` | Une seule fois, à la création du volume `mongo_data` : compte `catalog_svc` |
+| `mongo-init/init_catalog.js` | À chaque `docker compose up` (job `catalog-seed`) : collection, validateur, index, 20 produits. Rejouable : un produit existant n'est pas écrasé |

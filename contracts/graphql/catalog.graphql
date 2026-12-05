@@ -1,0 +1,46 @@
+"""
+Market - service Catalogue, version 1. Point d'entrée : POST /v1/graphql
+En-tête attendu : Authorization: Bearer <jeton>.
+Lecture : admin, catalog_manager, analyst, logistics, service_account.
+Mutations : admin, catalog_manager.
+Erreurs : errors[].extensions.code vaut UNAUTHENTICATED, FORBIDDEN, PRODUCT_NOT_FOUND ou VALIDATION_ERROR.
+"""
+scalar JSON
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+type Product {
+  productId: Int!
+  name: String!
+  category: String!
+  priceCents: Int!
+  status: ProductStatus!
+  attributes: JSON!
+}
+
+input ProductInput {
+  name: String!
+  category: String!
+  priceCents: Int!
+  attributes: JSON!
+}
+
+input ProductUpdate {
+  name: String
+  priceCents: Int
+  attributes: JSON
+}
+
+type Query {
+  products(category: String = null, includeInactive: Boolean! = false): [Product!]!
+  product(productId: Int!): Product
+}
+
+type Mutation {
+  createProduct(input: ProductInput!): Product!
+  updateProduct(productId: Int!, changes: ProductUpdate!): Product!
+  archiveProduct(productId: Int!): Product!
+}

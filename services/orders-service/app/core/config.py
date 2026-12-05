@@ -8,6 +8,10 @@ class Settings(BaseSettings):
     service_name: str = "orders-service"
     database_url: str = ""
     jwt_secret: str = ""
+    catalog_url: str = "http://localhost:8004"
+    stock_url: str = "http://localhost:8002"
+    payment_url: str = "http://localhost:8003"
+    http_timeout_seconds: float = 2.0
 
 
 settings = Settings()
