@@ -31,3 +31,20 @@ class Stock(Base):
     product_id: Mapped[int] = mapped_column(primary_key=True)
     warehouse_id: Mapped[int] = mapped_column(ForeignKey(f"{SCHEMA}.warehouses.id"))
     quantity: Mapped[int]
+
+
+class Reservation(Base):
+    __tablename__ = "reservations"
+    __table_args__ = {"schema": SCHEMA}
+
+    order_id: Mapped[int] = mapped_column(primary_key=True)
+    status: Mapped[str]
+
+
+class ReservationItem(Base):
+    __tablename__ = "reservation_items"
+    __table_args__ = {"schema": SCHEMA}
+
+    order_id: Mapped[int] = mapped_column(ForeignKey(f"{SCHEMA}.reservations.order_id"), primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey(f"{SCHEMA}.stock.product_id"), primary_key=True)
+    quantity: Mapped[int]

@@ -34,6 +34,16 @@ class WarehouseNotFoundError(AppError):
     code = "WAREHOUSE_NOT_FOUND"
 
 
+class InsufficientStockError(AppError):
+    status_code = 409
+    code = "INSUFFICIENT_STOCK"
+
+
+class ReservationNotFoundError(AppError):
+    status_code = 404
+    code = "RESERVATION_NOT_FOUND"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """À appeler une fois dans main.py : branche les gestionnaires sur l'application."""
 

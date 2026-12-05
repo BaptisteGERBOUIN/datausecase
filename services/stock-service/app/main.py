@@ -3,7 +3,7 @@ from fastapi import FastAPI
 
 from app.core.config import settings
 from app.exceptions import register_exception_handlers
-from app.routers import inventory, warehouses
+from app.routers import inventory, reservations, warehouses
 
 app = FastAPI(title="Market - service Stock", version="1.0.0")
 register_exception_handlers(app)  # toutes les erreurs au format {code, message}
@@ -18,3 +18,4 @@ def health() -> dict:
 # Les routers /v1/... (un fichier par ressource dans app/routers/)
 app.include_router(warehouses.router)
 app.include_router(inventory.router)
+app.include_router(reservations.router)
