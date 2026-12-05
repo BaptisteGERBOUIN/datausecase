@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     service_name: str = "payment-service"
     database_url: str = ""
     jwt_secret: str = ""
+    payment_limit_cents: int = 20000
 
 
 settings = Settings()

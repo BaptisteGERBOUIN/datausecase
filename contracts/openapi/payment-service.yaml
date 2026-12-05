@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: Market - service Paiement
+  version: 1.0.0
+  description: |
+    Encaisse les commandes. Refuse tout montant strictement supérieur à 200 € (20000 centimes).
+
+servers:
+  - url: http://localhost:8003
+
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      summary: Sonde de vie
+      security: []
+      responses:
+        "200":
+          description: Le service répond
+
+  /v1/payments:
+    post:
+      summary: Encaisser une commande (étape 3 de la Saga)
+      description: |
+        Un refus est un résultat métier normal (status = refused), pas une erreur HTTP.
+        Idempotent : un seul paiement par order_id. Un rejeu renvoie 200 avec le paiement existant.
+        Rôles autorisés : admin, service_account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentRequest"
+      responses:
+        "201":
+          description: Paiement traité (accepté ou refusé)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "200":
+          description: Paiement déjà traité pour cette commande
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+
+  /v1/payments/{order_id}:
+    get:
+      summary: Lire le paiement d'une commande
+      description: "Rôles autorisés : admin, service_account."
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Paiement trouvé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    PaymentRequest:
+      type: object
+      required: [order_id, amount_cents]
+      properties:
+        order_id:
+          type: integer
+          minimum: 1
+          example: 42
+        amount_cents:
+          type: integer
+          minimum: 0
+          example: 8999
+
+    Payment:
+      type: object
+      required: [order_id, amount_cents, status]
+      properties:
+        order_id:
+          type: integer
+          example: 42
+        amount_cents:
+          type: integer
+          example: 8999
+        status:
+          type: string
+          enum: [accepted, refused]
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: PAYMENT_NOT_FOUND
+        message:
+          type: string
+
+  responses:
+    Error:
+      description: Erreur au format commun
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

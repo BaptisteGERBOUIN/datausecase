@@ -2,8 +2,11 @@
 from fastapi import FastAPI
 
 from app.core.config import settings
+from app.exceptions import register_exception_handlers
+from app.routers import payments
 
 app = FastAPI(title="Market - service Paiement", version="1.0.0")
+register_exception_handlers(app)
 
 
 @app.get("/health", tags=["observabilité"])
@@ -12,4 +15,4 @@ def health() -> dict:
     return {"service": settings.service_name, "status": "ok"}
 
 
-# Les routers /v1/... seront branchés ici (app.include_router(...)).
+app.include_router(payments.router)
