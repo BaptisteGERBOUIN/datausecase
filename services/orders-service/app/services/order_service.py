@@ -2,6 +2,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.clients import catalog_client
+from app.core import events
 from app.core.resilience import DependencyUnavailable
 from app.exceptions import (
     CustomerNotFoundError,
@@ -37,6 +38,12 @@ def create_order(session: Session, key: str, request: OrderRequest) -> tuple[Ord
             raise
         return replay(session, existing, request), False
 
+    events.publish(
+        "orders.events",
+        order.id,
+        "order.created",
+        {"order_id": order.id, "customer_id": order.customer_id, "total_cents": total, "items": lines},
+    )
     saga.run(session, order)
     return to_out(session, order), True
 

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Topic stock.events",
+  "description": "Réservations, libérations et niveaux de stock. Clé Kafka : order_id pour les réservations et libérations, product_id pour stock.updated.",
+  "type": "object",
+  "required": ["event_id", "type", "occurred_at", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {"type": "string", "format": "uuid"},
+    "type": {"enum": ["stock.reserved", "stock.released", "stock.updated"]},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "payload": {"type": "object"}
+  },
+  "oneOf": [
+    {"properties": {"type": {"const": "stock.reserved"}, "payload": {"$ref": "#/$defs/reserved"}}},
+    {"properties": {"type": {"const": "stock.released"}, "payload": {"$ref": "#/$defs/released"}}},
+    {"properties": {"type": {"const": "stock.updated"}, "payload": {"$ref": "#/$defs/updated"}}}
+  ],
+  "$defs": {
+    "reserved": {
+      "type": "object",
+      "required": ["order_id", "items", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {"type": "integer"},
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["product_id", "quantity"],
+            "additionalProperties": false,
+            "properties": {
+              "product_id": {"type": "integer", "minimum": 1},
+              "quantity": {"type": "integer", "minimum": 1}
+            }
+          }
+        },
+        "source": {"enum": ["orders-service", "generator"]}
+      }
+    },
+    "released": {
+      "type": "object",
+      "required": ["order_id", "reason", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {"type": "integer"},
+        "reason": {"type": "string"},
+        "source": {"enum": ["orders-service", "generator"]}
+      }
+    },
+    "updated": {
+      "type": "object",
+      "required": ["product_id", "warehouse_id", "quantity", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "product_id": {"type": "integer", "minimum": 1},
+        "warehouse_id": {"type": "integer", "minimum": 1},
+        "quantity": {"type": "integer", "minimum": 0},
+        "source": {"enum": ["orders-service", "generator"]}
+      }
+    }
+  }
+}

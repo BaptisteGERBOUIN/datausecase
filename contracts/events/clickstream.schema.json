@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Topic clickstream",
+  "description": "Comportement des visiteurs. Clé Kafka : session_id.",
+  "type": "object",
+  "required": ["event_id", "type", "occurred_at", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {"type": "string", "format": "uuid"},
+    "type": {"enum": ["page_view", "add_to_cart"]},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "payload": {"type": "object"}
+  },
+  "oneOf": [
+    {"properties": {"type": {"const": "page_view"}, "payload": {"$ref": "#/$defs/page_view"}}},
+    {"properties": {"type": {"const": "add_to_cart"}, "payload": {"$ref": "#/$defs/add_to_cart"}}}
+  ],
+  "$defs": {
+    "page_view": {
+      "type": "object",
+      "required": ["session_id", "page", "product_id", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {"type": "string"},
+        "page": {"enum": ["home", "product", "cart"]},
+        "product_id": {"type": ["integer", "null"]},
+        "source": {"enum": ["generator"]}
+      }
+    },
+    "add_to_cart": {
+      "type": "object",
+      "required": ["session_id", "product_id", "quantity", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {"type": "string"},
+        "product_id": {"type": "integer", "minimum": 1},
+        "quantity": {"type": "integer", "minimum": 1},
+        "source": {"enum": ["generator"]}
+      }
+    }
+  }
+}

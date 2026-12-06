@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Topic logistics.movements",
+  "description": "Mouvements d'entrepôt et livraisons. Clé Kafka : warehouse_id, pour que les événements d'un entrepôt restent dans l'ordre.",
+  "type": "object",
+  "required": ["event_id", "type", "occurred_at", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {"type": "string", "format": "uuid"},
+    "type": {"enum": ["warehouse.movement", "delivery.completed"]},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "payload": {"type": "object"}
+  },
+  "oneOf": [
+    {"properties": {"type": {"const": "warehouse.movement"}, "payload": {"$ref": "#/$defs/movement"}}},
+    {"properties": {"type": {"const": "delivery.completed"}, "payload": {"$ref": "#/$defs/delivery"}}}
+  ],
+  "$defs": {
+    "movement": {
+      "type": "object",
+      "required": ["warehouse_id", "product_id", "movement", "quantity", "occupied_units", "capacity_units", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "warehouse_id": {"type": "integer", "minimum": 1},
+        "product_id": {"type": "integer", "minimum": 1},
+        "movement": {"enum": ["in", "out"]},
+        "quantity": {"type": "integer", "minimum": 1},
+        "occupied_units": {"type": "integer", "minimum": 0},
+        "capacity_units": {"type": "integer", "minimum": 1},
+        "source": {"enum": ["generator"]}
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "required": ["order_id", "warehouse_id", "delay_minutes", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {"type": "integer"},
+        "warehouse_id": {"type": "integer", "minimum": 1},
+        "delay_minutes": {"type": "integer", "minimum": 0},
+        "source": {"enum": ["generator"]}
+      }
+    }
+  }
+}

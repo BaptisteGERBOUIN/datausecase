@@ -13,6 +13,8 @@ plugins:
       minute: 100
       policy: local
       limit_by: ip
+#ici on a choisi de limiter le nombre de requetes par minute par ip, on peut aussi limiter par consumer, par credential ou par service
+#mais on a choisi ip car tous les jetons ont le meme iss, (market-auth). Pour Kong limiter par consumer, il faudrait que chaque utilisateur ait un iss different, ce qui n'est pas le cas ici. Car le consommateur est celui qui détient la clé de signature du jeton. Dpnc si on faisait par consumer il y aurait une limite de 100 requetes par minute pour tous le monde. Limiter par ip est plus logique car chaque utilisateur a une ip différente.
 
 services:
   - name: auth-service

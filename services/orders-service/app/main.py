@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.clients import catalog_client, payment_client, stock_client
+from app.core import events
 from app.core.config import settings
 from app.exceptions import register_exception_handlers
 from app.routers import orders
@@ -19,6 +20,7 @@ async def lifespan(app: FastAPI):
     task = asyncio.create_task(recovery_loop())
     yield
     task.cancel()
+    events.flush()
 
 
 app = FastAPI(title="Market - service Commandes", version="1.0.0", lifespan=lifespan)

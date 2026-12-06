@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Topic payments.events",
+  "description": "Résultat d'un paiement. Clé Kafka : order_id.",
+  "type": "object",
+  "required": ["event_id", "type", "occurred_at", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {"type": "string", "format": "uuid"},
+    "type": {"enum": ["payment.accepted", "payment.refused"]},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "payload": {"$ref": "#/$defs/payment"}
+  },
+  "$defs": {
+    "payment": {
+      "type": "object",
+      "required": ["order_id", "customer_id", "amount_cents", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {"type": "integer"},
+        "customer_id": {"type": "integer"},
+        "amount_cents": {"type": "integer", "minimum": 0},
+        "source": {"enum": ["orders-service", "generator"]}
+      }
+    }
+  }
+}

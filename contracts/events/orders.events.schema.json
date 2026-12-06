@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Topic orders.events",
+  "description": "Cycle de vie d'une commande. Clé Kafka : order_id.",
+  "type": "object",
+  "required": ["event_id", "type", "occurred_at", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {"type": "string", "format": "uuid"},
+    "type": {"enum": ["order.created", "order.paid", "order.cancelled"]},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "payload": {"type": "object"}
+  },
+  "oneOf": [
+    {"properties": {"type": {"const": "order.created"}, "payload": {"$ref": "#/$defs/created"}}},
+    {"properties": {"type": {"const": "order.paid"}, "payload": {"$ref": "#/$defs/paid"}}},
+    {"properties": {"type": {"const": "order.cancelled"}, "payload": {"$ref": "#/$defs/cancelled"}}}
+  ],
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": ["product_id", "quantity", "unit_price_cents"],
+      "additionalProperties": false,
+      "properties": {
+        "product_id": {"type": "integer", "minimum": 1},
+        "quantity": {"type": "integer", "minimum": 1},
+        "unit_price_cents": {"type": "integer", "minimum": 0}
+      }
+    },
+    "created": {
+      "type": "object",
+      "required": ["order_id", "customer_id", "total_cents", "items", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {"type": "integer"},
+        "customer_id": {"type": "integer"},
+        "total_cents": {"type": "integer", "minimum": 0},
+        "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/item"}},
+        "source": {"enum": ["orders-service", "generator"]}
+      }
+    },
+    "paid": {
+      "type": "object",
+      "required": ["order_id", "total_cents", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {"type": "integer"},
+        "total_cents": {"type": "integer", "minimum": 0},
+        "source": {"enum": ["orders-service", "generator"]}
+      }
+    },
+    "cancelled": {
+      "type": "object",
+      "required": ["order_id", "status", "reason", "total_cents", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {"type": "integer"},
+        "status": {"enum": ["annulee", "paiement_echec", "compensation_en_attente"]},
+        "reason": {"type": "string"},
+        "total_cents": {"type": "integer", "minimum": 0},
+        "source": {"enum": ["orders-service", "generator"]}
+      }
+    }
+  }
+}

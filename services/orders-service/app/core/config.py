@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     stock_url: str = "http://localhost:8002"
     payment_url: str = "http://localhost:8003"
     http_timeout_seconds: float = 2.0
+    kafka_bootstrap_servers: str = ""
 
 
 settings = Settings()

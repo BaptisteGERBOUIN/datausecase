@@ -1,0 +1,5 @@
+confluent-kafka==2.5.3
+
+# Tests
+pytest==8.3.3
+jsonschema==4.23.0
