@@ -1,7 +1,10 @@
 from app.core.config import settings
 from app.core.resilience import DependencyUnavailable, ResilientClient
 
-client = ResilientClient("payment", settings.payment_url, timeout=settings.http_timeout_seconds)
+client = ResilientClient(
+    "payment", settings.payment_url, timeout=settings.http_timeout_seconds,
+    headers={"X-API-Key": settings.orders_api_key},
+)
 
 
 def pay(order_id: int, amount_cents: int) -> str:

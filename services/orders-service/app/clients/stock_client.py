@@ -1,7 +1,10 @@
 from app.core.config import settings
 from app.core.resilience import DependencyUnavailable, ResilientClient
 
-client = ResilientClient("stock", settings.stock_url, timeout=settings.http_timeout_seconds)
+client = ResilientClient(
+    "stock", settings.stock_url, timeout=settings.http_timeout_seconds,
+    headers={"X-API-Key": settings.orders_api_key},
+)
 
 REFUSALS = ("INSUFFICIENT_STOCK", "STOCK_NOT_FOUND")
 

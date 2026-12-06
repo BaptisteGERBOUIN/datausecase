@@ -65,6 +65,7 @@ class ResilientClient:
         breaker: CircuitBreaker | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep=time.sleep,
+        headers: dict | None = None,
     ):
         self.name = name
         self.attempts = attempts
@@ -72,7 +73,7 @@ class ResilientClient:
         self.sleep = sleep
         self.breaker = breaker or CircuitBreaker(name)
         self.slots = threading.BoundedSemaphore(max_concurrent)
-        self.http = httpx.Client(base_url=base_url, timeout=timeout, transport=transport)
+        self.http = httpx.Client(base_url=base_url, timeout=timeout, transport=transport, headers=headers)
 
     def request(self, method: str, path: str, **kwargs) -> httpx.Response:
         if not self.slots.acquire(blocking=False):

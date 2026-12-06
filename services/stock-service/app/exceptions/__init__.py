@@ -44,6 +44,16 @@ class ReservationNotFoundError(AppError):
     code = "RESERVATION_NOT_FOUND"
 
 
+class UnauthorizedError(AppError):
+    status_code = 401
+    code = "UNAUTHORIZED"
+
+
+class ForbiddenError(AppError):
+    status_code = 403
+    code = "FORBIDDEN"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """À appeler une fois dans main.py : branche les gestionnaires sur l'application."""
 

@@ -22,6 +22,26 @@ class InvalidTokenError(AppError):
     code = "INVALID_TOKEN"
 
 
+class UserNotFoundError(AppError):
+    status_code = 404
+    code = "USER_NOT_FOUND"
+
+
+class UserAlreadyExistsError(AppError):
+    status_code = 409
+    code = "USER_ALREADY_EXISTS"
+
+
+class UnauthorizedError(AppError):
+    status_code = 401
+    code = "UNAUTHORIZED"
+
+
+class ForbiddenError(AppError):
+    status_code = 403
+    code = "FORBIDDEN"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:

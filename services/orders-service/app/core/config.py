@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     service_name: str = "orders-service"
     database_url: str = ""
     jwt_secret: str = ""
+    orders_api_key: str = ""
     catalog_url: str = "http://localhost:8004"
     stock_url: str = "http://localhost:8002"
     payment_url: str = "http://localhost:8003"

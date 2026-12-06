@@ -1,0 +1,92 @@
+_format_version: "3.0"
+
+consumers:
+  - username: market-auth
+    jwt_secrets:
+      - key: market-auth
+        algorithm: HS256
+        secret: __JWT_SECRET__
+
+plugins:
+  - name: rate-limiting
+    config:
+      minute: 100
+      policy: local
+      limit_by: ip
+
+services:
+  - name: auth-service
+    url: http://auth-service:8005
+    routes:
+      - name: auth-public
+        paths:
+          - /v1/auth
+        strip_path: false
+      - name: auth-admin
+        paths:
+          - /v1/admin
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify:
+                - exp
+
+  - name: orders-service
+    url: http://orders-service:8001
+    routes:
+      - name: orders
+        paths:
+          - /v1/orders
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify:
+                - exp
+
+  - name: stock-service
+    url: http://stock-service:8002
+    routes:
+      - name: stock
+        paths:
+          - /v1/warehouses
+          - /v1/inventory
+          - /v1/reservations
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify:
+                - exp
+
+  - name: payment-service
+    url: http://payment-service:8003
+    routes:
+      - name: payments
+        paths:
+          - /v1/payments
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify:
+                - exp
+
+  - name: catalog-service
+    url: http://catalog-service:8004
+    routes:
+      - name: catalog-graphql
+        paths:
+          - /v1/graphql
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify:
+                - exp

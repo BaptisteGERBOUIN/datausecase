@@ -10,6 +10,7 @@ servers:
 
 security:
   - bearerAuth: []
+  - apiKeyAuth: []
 
 paths:
   /health:
@@ -84,6 +85,10 @@ paths:
 
 components:
   securitySchemes:
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
     bearerAuth:
       type: http
       scheme: bearer

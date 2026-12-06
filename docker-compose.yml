@@ -173,6 +173,7 @@ services:
         condition: service_completed_successfully
     environment:
       SERVICE_NAME: orders-service
+      ORDERS_API_KEY: ${ORDERS_API_KEY:?définir ORDERS_API_KEY dans .env}
       DATABASE_URL: postgresql+psycopg://orders_svc:${ORDERS_SVC_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:?définir JWT_SECRET dans .env}
       CATALOG_URL: http://catalog-service:8004
@@ -192,6 +193,7 @@ services:
         condition: service_completed_successfully
     environment:
       SERVICE_NAME: stock-service
+      ORDERS_API_KEY: ${ORDERS_API_KEY:?définir ORDERS_API_KEY dans .env}
       DATABASE_URL: postgresql+psycopg://inventory_svc:${INVENTORY_SVC_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET}
     ports:
@@ -208,6 +210,7 @@ services:
         condition: service_completed_successfully
     environment:
       SERVICE_NAME: payment-service
+      ORDERS_API_KEY: ${ORDERS_API_KEY:?définir ORDERS_API_KEY dans .env}
       DATABASE_URL: postgresql+psycopg://payments_svc:${PAYMENTS_SVC_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET}
     ports:
@@ -235,6 +238,7 @@ services:
         condition: service_completed_successfully
     environment:
       SERVICE_NAME: catalog-service
+      ORDERS_API_KEY: ${ORDERS_API_KEY:?définir ORDERS_API_KEY dans .env}
       # authSource=market : le compte catalog_svc a été créé dans la base "market"
       MONGO_URL: mongodb://catalog_svc:${CATALOG_SVC_PASSWORD}@mongo:27017/market?authSource=market
       JWT_SECRET: ${JWT_SECRET}
@@ -260,6 +264,47 @@ services:
     healthcheck:
       <<: *service-healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8005/health')"]
+
+  # ===================================================================
+  # 4. API GATEWAY
+  # ===================================================================
+
+  kong:
+    image: kong:3.9
+    restart: unless-stopped
+    depends_on:
+      orders-service:
+        condition: service_healthy
+      stock-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /tmp/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 0.0.0.0:8100
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      JWT_SECRET: ${JWT_SECRET:?définir JWT_SECRET dans .env}
+    volumes:
+      - ./gateway/kong.template.yml:/etc/kong/kong.template.yml:ro
+    entrypoint: ["sh", "-c", "sed \"s|__JWT_SECRET__|$$JWT_SECRET|\" /etc/kong/kong.template.yml > /tmp/kong.yml && exec /docker-entrypoint.sh kong docker-start"]
+    ports:
+      - "8000:8000"
+      - "127.0.0.1:8100:8100"
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 
 # ---------------------------------------------------------------------

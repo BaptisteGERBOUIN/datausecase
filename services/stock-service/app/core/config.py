@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     service_name: str = "stock-service"
     database_url: str = ""
     jwt_secret: str = ""
+    orders_api_key: str = ""
 
 
 settings = Settings()

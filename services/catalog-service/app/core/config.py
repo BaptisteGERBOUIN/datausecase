@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     service_name: str = "catalog-service"
     mongo_url: str = ""
     jwt_secret: str = ""
+    orders_api_key: str = ""
 
 
 settings = Settings()

@@ -8,6 +8,14 @@ class AppError(GraphQLError):
         super().__init__(message, extensions={"code": self.code})
 
 
+class UnauthorizedError(AppError):
+    code = "UNAUTHENTICATED"
+
+
+class ForbiddenError(AppError):
+    code = "FORBIDDEN"
+
+
 class ProductNotFoundError(AppError):
     code = "PRODUCT_NOT_FOUND"
 

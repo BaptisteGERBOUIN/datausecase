@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from app.core.config import settings
 from app.exceptions import register_exception_handlers
-from app.routers import auth
+from app.routers import admin, auth
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -20,3 +20,4 @@ def health() -> dict:
 
 
 app.include_router(auth.router)
+app.include_router(admin.router)

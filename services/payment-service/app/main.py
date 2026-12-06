@@ -1,9 +1,13 @@
 """Point d'entrée du service Paiement : crée l'application FastAPI."""
+import logging
+
 from fastapi import FastAPI
 
 from app.core.config import settings
 from app.exceptions import register_exception_handlers
 from app.routers import payments
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 app = FastAPI(title="Market - service Paiement", version="1.0.0")
 register_exception_handlers(app)

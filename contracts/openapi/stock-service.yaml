@@ -22,6 +22,7 @@ servers:
 # Par défaut, TOUTES les routes exigent un jeton JWT (sauf /health, qui l'annule).
 security:
   - bearerAuth: []
+  - apiKeyAuth: []
 
 tags:
   - name: entrepôts
@@ -70,7 +71,7 @@ paths:
     get:
       tags: [stock]
       summary: Stock d'un produit
-      description: "Rôles autorisés : admin, analyst, logistics, service_account."
+      description: "Rôles autorisés : admin, catalog_manager, analyst, logistics, service_account."
       responses:
         "200":
           description: Ligne de stock du produit
@@ -194,6 +195,10 @@ paths:
 components:
 
   securitySchemes:
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
     bearerAuth:                         # en-tête : Authorization: Bearer <jeton>
       type: http
       scheme: bearer
