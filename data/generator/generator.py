@@ -44,6 +44,7 @@ def main():
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--late-rate", type=float, default=0.0, help="part des commandes dont les événements arrivent en retard")
     parser.add_argument("--late-minutes", type=int, default=10, help="retard des événements, en minutes")
+    parser.add_argument("--bad-rate", type=float, default=0.0, help="part des commandes accompagnées d'événements mal formés")
     args = parser.parse_args()
 
     mode = MODES[args.mode]
@@ -57,7 +58,7 @@ def main():
             "message.timeout.ms": 5000,
         }
     )
-    shop = Shop(mode["refusal_rate"], mode["receipt_rate"], args.seed, args.late_rate, args.late_minutes, load_stock())
+    shop = Shop(mode["refusal_rate"], mode["receipt_rate"], args.seed, args.late_rate, args.late_minutes, load_stock(), args.bad_rate)
     result = {"delivered": 0, "failed": 0}
 
     def delivery_report(error, message):

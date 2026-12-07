@@ -379,6 +379,114 @@ services:
       ORDERS_API_KEY: ${ORDERS_API_KEY:?définir ORDERS_API_KEY dans .env}
 
 
+  # ===================================================================
+  # 6. DATA LAKE (MinIO + Delta Lake)
+  # ===================================================================
+
+  minio:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r3
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?définir MINIO_ROOT_USER dans .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?définir MINIO_ROOT_PASSWORD dans .env}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r3
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MC_CONFIG_DIR: /tmp/mc
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      LAKE_ACCESS_KEY: ${LAKE_ACCESS_KEY:?définir LAKE_ACCESS_KEY dans .env}
+      LAKE_SECRET_KEY: ${LAKE_SECRET_KEY:?définir LAKE_SECRET_KEY dans .env}
+      ANALYST_ACCESS_KEY: ${ANALYST_ACCESS_KEY:?définir ANALYST_ACCESS_KEY dans .env}
+      ANALYST_SECRET_KEY: ${ANALYST_SECRET_KEY:?définir ANALYST_SECRET_KEY dans .env}
+    volumes:
+      - ./data/lakehouse/policies:/policies:ro
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -e
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing local/lake
+        mc admin policy create local lake-rw /policies/lakehouse.json
+        mc admin policy create local lake-analyst /policies/analyst.json
+        mc admin user add local "$$LAKE_ACCESS_KEY" "$$LAKE_SECRET_KEY"
+        mc admin user add local "$$ANALYST_ACCESS_KEY" "$$ANALYST_SECRET_KEY"
+        mc admin policy attach local lake-rw --user "$$LAKE_ACCESS_KEY" || true
+        mc admin policy attach local lake-analyst --user "$$ANALYST_ACCESS_KEY" || true
+
+  lake-db-init:
+    image: postgres:16-alpine
+    restart: "no"
+    depends_on:
+      orders-migrate:
+        condition: service_completed_successfully
+      stock-migrate:
+        condition: service_completed_successfully
+      payment-migrate:
+        condition: service_completed_successfully
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+      LAKE_DB_PASSWORD: ${LAKE_DB_PASSWORD:?définir LAKE_DB_PASSWORD dans .env}
+    volumes:
+      - ./data/lakehouse/reader_role.sql:/reader_role.sql:ro
+    entrypoint: ["sh", "-c", "psql -h postgres -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -v ON_ERROR_STOP=1 -v password=\"$$LAKE_DB_PASSWORD\" -f /reader_role.sql"]
+
+  lake-mongo-init:
+    image: mongo:7.0
+    restart: "no"
+    depends_on:
+      catalog-seed:
+        condition: service_completed_successfully
+    environment:
+      MONGO_USER: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      LAKE_DB_PASSWORD: ${LAKE_DB_PASSWORD}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        mongosh --quiet --host mongo -u "$$MONGO_USER" -p "$$MONGO_PASSWORD" --authenticationDatabase admin market --eval "if (!db.getUser('lakehouse_reader')) db.createUser({user: 'lakehouse_reader', pwd: process.env.LAKE_DB_PASSWORD, roles: [{role: 'read', db: 'market'}]})"
+
+  lakehouse:
+    build: ./data/lakehouse
+    image: market/lakehouse:dev
+    profiles: ["tools"]
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+      lake-db-init:
+        condition: service_completed_successfully
+      lake-mongo-init:
+        condition: service_completed_successfully
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+      LAKE_ACCESS_KEY: ${LAKE_ACCESS_KEY}
+      LAKE_SECRET_KEY: ${LAKE_SECRET_KEY}
+      POSTGRES_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      LAKE_DB_PASSWORD: ${LAKE_DB_PASSWORD}
+      MONGO_URL: mongodb://lakehouse_reader:${LAKE_DB_PASSWORD}@mongo:27017/market?authSource=market
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      PSEUDO_SALT: ${PSEUDO_SALT:?définir PSEUDO_SALT dans .env}
+
+
 # ---------------------------------------------------------------------
 # Volumes nommés : là où vivent les données des bases.
 # Gérés par Docker (pas de dossier dans le dépôt). Supprimés par "down -v".
@@ -388,3 +496,4 @@ volumes:
   mongo_data:
   kafka_data:
   spark_checkpoints:
+  minio_data:

@@ -75,3 +75,11 @@ def test_le_stock_de_depart_vient_de_la_base():
     shop = Shop(0.1, 0.3, seed=8, initial_stock=stock)
     assert shop.stock[7] == 7
     assert shop.occupied == {1: sum(range(1, 11)), 2: sum(range(11, 21))}
+
+
+def test_les_evenements_mal_formes_sont_volontaires():
+    messages = run(Shop(0.0, 0.0, seed=9, bad_rate=1.0), 3)
+    negative = [event for topic, key, event in messages if event["payload"].get("quantity", 0) < 0]
+    unknown = [event for topic, key, event in messages if event["payload"].get("product_id") == 999]
+    assert len(negative) == 3
+    assert len(unknown) == 3

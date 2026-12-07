@@ -25,12 +25,13 @@ def make_event(topic, key, event_type, payload):
 
 
 class Shop:
-    def __init__(self, refusal_rate, receipt_rate, seed=None, late_rate=0.0, late_minutes=10, initial_stock=None):
+    def __init__(self, refusal_rate, receipt_rate, seed=None, late_rate=0.0, late_minutes=10, initial_stock=None, bad_rate=0.0):
         self.random = random.Random(seed)
         self.refusal_rate = refusal_rate
         self.receipt_rate = receipt_rate
         self.late_rate = late_rate
         self.late_minutes = late_minutes
+        self.bad_rate = bad_rate
         initial_stock = initial_stock or DEFAULT_STOCK
         self.warehouse = {product_id: warehouse_id for product_id, (warehouse_id, quantity) in initial_stock.items()}
         self.next_order_id = FIRST_ORDER_ID
@@ -88,11 +89,25 @@ class Shop:
 
         if self.random.random() < self.receipt_rate:
             result += self.move(self.random.choice(PRODUCT_IDS), self.random.randint(5, 20), "in")
+        if self.bad_rate and self.random.random() < self.bad_rate:
+            result += self.malformed()
         if self.random.random() < self.late_rate:
             late = iso(datetime.now(timezone.utc) - timedelta(minutes=self.late_minutes))
             for topic, key, event in result:
                 event["occurred_at"] = late
         return result
+
+    def malformed(self):
+        return [
+            make_event(
+                "logistics.movements", 1, "warehouse.movement",
+                {
+                    "warehouse_id": 1, "product_id": 1, "movement": "in", "quantity": -5,
+                    "occupied_units": self.occupied[1], "capacity_units": CAPACITY[1],
+                },
+            ),
+            make_event("stock.events", 999, "stock.updated", {"product_id": 999, "warehouse_id": 1, "quantity": 50}),
+        ]
 
     def move(self, product_id, quantity, movement):
         warehouse_id = self.warehouse[product_id]
