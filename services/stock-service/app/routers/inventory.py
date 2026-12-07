@@ -10,6 +10,15 @@ from app.services import stock_service
 router = APIRouter(prefix="/v1", tags=["stock"])
 
 @router.get(
+    "/inventory",
+    dependencies=[Depends(require_role("admin", "catalog_manager", "analyst", "logistics", "service_account"))],
+    response_model=list[StockItem], summary="Stock de tous les produits",
+)
+def list_stock(session: Session = Depends(get_session)) -> list[StockItem]:
+    return stock_service.list_stock(session)
+
+
+@router.get(
     "/inventory/{product_id}",
     dependencies=[Depends(require_role("admin", "catalog_manager", "analyst", "logistics", "service_account"))],
     response_model=StockItem, summary="Stock d'un produit",

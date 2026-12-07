@@ -7,6 +7,11 @@ pymongo==4.10.1
 graphql-core==3.2.5
 strawberry-graphql[fastapi]==0.243.1
 
+httpx==0.27.2
+prometheus-client==0.21.0
+opentelemetry-sdk==1.28.2
+opentelemetry-exporter-otlp-proto-http==1.28.2
+opentelemetry-instrumentation-fastapi==0.49b2
+
 # Tests
 pytest==8.3.3
-httpx==0.27.2

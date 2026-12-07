@@ -36,6 +36,7 @@
         "customer_id": {"type": "integer"},
         "total_cents": {"type": "integer", "minimum": 0},
         "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/item"}},
+        "session_id": {"type": "string"},
         "source": {"enum": ["orders-service", "generator"]}
       }
     },

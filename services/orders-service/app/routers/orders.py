@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
-from app.schemas.order import OrderOut, OrderRequest, OrderStatus
+from app.schemas.order import OrderOut, OrderRequest, OrderStatus, StatusChange
 from app.security.auth import require_role
 from app.services import order_service
 
@@ -17,9 +17,10 @@ router = APIRouter(prefix="/v1", tags=["commandes"])
 def list_orders(
     status: OrderStatus | None = None,
     limit: int = Query(default=20, ge=1, le=100),
+    product_id: int | None = Query(default=None, ge=1),
     session: Session = Depends(get_session),
 ) -> list[OrderOut]:
-    return order_service.list_orders(session, status, limit)
+    return order_service.list_orders(session, status, limit, product_id)
 
 
 @router.post(
@@ -46,3 +47,14 @@ def create_order(
 )
 def get_order(order_id: int = Path(ge=1), session: Session = Depends(get_session)) -> OrderOut:
     return order_service.get_order(session, order_id)
+
+
+@router.patch(
+    "/orders/{order_id}/status",
+    dependencies=[Depends(require_role("admin", "logistics"))],
+    response_model=OrderOut, summary="Faire avancer la préparation d'une commande",
+)
+def change_status(
+    body: StatusChange, order_id: int = Path(ge=1), session: Session = Depends(get_session)
+) -> OrderOut:
+    return order_service.change_status(session, order_id, body.status)

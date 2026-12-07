@@ -22,3 +22,11 @@ class ProductNotFoundError(AppError):
 
 class InvalidProductError(AppError):
     code = "VALIDATION_ERROR"
+
+
+class ProductOrderedError(AppError):
+    code = "PRODUCT_ORDERED"
+
+
+class DependencyError(AppError):
+    code = "DEPENDENCY_UNAVAILABLE"

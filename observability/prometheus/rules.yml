@@ -1,0 +1,52 @@
+groups:
+  - name: indicateurs
+    rules:
+      - record: streaming_consumer_lag
+        expr: >
+          clamp_min(
+            sum(kafka_topic_partition_current_offset{topic=~"orders.events|payments.events|stock.events|logistics.movements"})
+            - sum(last_over_time(streaming_processed_offset{query="metrics_orders"}[15m])),
+            0)
+
+  - name: alertes
+    rules:
+      - alert: ServiceIndisponible
+        expr: up == 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} ne répond plus"
+
+      - alert: TauxErreurEleve
+        expr: >
+          sum by (service) (rate(http_requests_total{status=~"5.."}[1m]))
+          / sum by (service) (rate(http_requests_total[1m])) > 0.05
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} : plus de 5 % d'erreurs"
+
+      - alert: ReponsesLentes
+        expr: >
+          histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[1m]))) > 1
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} : 95 % des réponses dépassent 1 seconde"
+
+      - alert: CircuitOuvert
+        expr: circuit_breaker_state == 2
+        labels:
+          severity: warning
+        annotations:
+          summary: "Circuit ouvert vers {{ $labels.dependency }}"
+
+      - alert: RetardKafkaEleve
+        expr: streaming_consumer_lag > 1000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Spark a plus de 1 000 messages de retard depuis une minute"

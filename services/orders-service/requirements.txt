@@ -8,6 +8,12 @@ alembic==1.13.3
 httpx==0.27.2
 confluent-kafka==2.5.3
 
+prometheus-client==0.21.0
+opentelemetry-sdk==1.28.2
+opentelemetry-exporter-otlp-proto-http==1.28.2
+opentelemetry-instrumentation-fastapi==0.49b2
+opentelemetry-instrumentation-httpx==0.49b2
+
 # Tests
 pytest==8.3.3
 jsonschema==4.23.0

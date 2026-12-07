@@ -18,10 +18,12 @@ def find_by_key(session: Session, key: str) -> Order | None:
     return session.scalar(select(Order).where(Order.idempotency_key == key))
 
 
-def list_recent(session: Session, status: str | None, limit: int) -> list[Order]:
+def list_recent(session: Session, status: str | None, limit: int, product_id: int | None = None) -> list[Order]:
     query = select(Order).order_by(Order.created_at.desc(), Order.id.desc()).limit(limit)
     if status:
         query = query.where(Order.status == status)
+    if product_id:
+        query = query.where(Order.id.in_(select(OrderItem.order_id).where(OrderItem.product_id == product_id)))
     return list(session.scalars(query))
 
 

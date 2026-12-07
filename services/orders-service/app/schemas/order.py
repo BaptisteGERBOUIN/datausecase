@@ -8,6 +8,10 @@ OrderStatus = Literal[
 ]
 
 
+class StatusChange(BaseModel):
+    status: Literal["en_preparation", "livree"]
+
+
 class OrderRequestLine(BaseModel):
     product_id: int = Field(ge=1)
     quantity: int = Field(ge=1)

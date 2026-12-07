@@ -28,6 +28,7 @@ MATRIX = [
     ("GET", "/v1/orders", ["admin", "analyst", "logistics", "service_account"]),
     ("GET", "/v1/orders/1", ["admin", "analyst", "logistics", "service_account"]),
     ("POST", "/v1/orders", ["admin", "service_account"]),
+    ("PATCH", "/v1/orders/1/status", ["admin", "logistics"]),
 ]
 
 
@@ -56,3 +57,11 @@ def test_sans_jeton_valide(client, method, path, allowed):
 
 def test_les_appels_sortants_portent_la_cle():
     assert "x-api-key" in stock_client.client.http.headers
+
+
+def test_la_cle_du_catalogue_permet_seulement_de_lire(client, monkeypatch):
+    monkeypatch.setattr(settings, "catalog_api_key", API_KEY)
+    headers = {"X-API-Key": API_KEY}
+    assert client.get("/v1/orders", headers=headers).status_code not in (401, 403)
+    assert client.patch("/v1/orders/1/status", headers=headers, json={"status": "livree"}).status_code == 403
+    assert client.get("/v1/orders", headers={"X-API-Key": "faux"}).status_code == 401

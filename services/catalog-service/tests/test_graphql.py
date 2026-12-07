@@ -4,6 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 from graphql import build_schema, find_breaking_changes
 
+from app.clients import orders_client
+from app.core.config import settings
 from app.main import app
 from app.repositories import product_repository
 from app.routers import graphql
@@ -36,7 +38,10 @@ def client(monkeypatch):
         products[product_id].update(changes)
         return products[product_id]
 
-    for function in (find_all, find_by_id, last_product_id, insert, update):
+    def delete(collection, product_id):
+        del products[product_id]
+
+    for function in (find_all, find_by_id, last_product_id, insert, update, delete):
         monkeypatch.setattr(product_repository, function.__name__, function)
     monkeypatch.setattr(graphql, "get_collection", lambda: None)
     return TestClient(app)
@@ -77,3 +82,27 @@ def test_le_code_respecte_le_contrat():
     code = build_schema(graphql.schema.as_str())
     assert find_breaking_changes(contract, code) == []
     assert find_breaking_changes(code, contract) == []
+
+
+DELETE = "mutation { deleteProduct(productId: 1) }"
+
+
+def run(client, query):
+    return client.post("/v1/graphql", json={"query": query}).json()
+
+
+def test_un_produit_jamais_commande_est_supprime(client, monkeypatch):
+    monkeypatch.setattr(orders_client, "is_ordered", lambda product_id: False)
+    assert run(client, DELETE)["data"] == {"deleteProduct": True}
+    assert run(client, "{ product(productId: 1) { name } }")["data"] == {"product": None}
+
+
+def test_un_produit_commande_n_est_pas_supprime(client, monkeypatch):
+    monkeypatch.setattr(orders_client, "is_ordered", lambda product_id: True)
+    assert run(client, DELETE)["errors"][0]["extensions"]["code"] == "PRODUCT_ORDERED"
+    assert run(client, "{ product(productId: 1) { name } }")["data"]["product"]["name"] == "Casque"
+
+
+def test_suppression_refusee_si_commandes_est_en_panne(client, monkeypatch):
+    monkeypatch.setattr(settings, "orders_url", "http://127.0.0.1:9")
+    assert run(client, DELETE)["errors"][0]["extensions"]["code"] == "DEPENDENCY_UNAVAILABLE"

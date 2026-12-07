@@ -14,6 +14,13 @@ def get_stock(session: Session, product_id: int) -> StockItem:
     return StockItem(product_id=stock.product_id, warehouse_id=stock.warehouse_id, quantity=stock.quantity)
 
 
+def list_stock(session: Session) -> list[StockItem]:
+    return [
+        StockItem(product_id=stock.product_id, warehouse_id=stock.warehouse_id, quantity=stock.quantity)
+        for stock in stock_repository.list_all(session)
+    ]
+
+
 def set_stock(session: Session, product_id: int, update: StockUpdate) -> StockItem:
     if not warehouse_repository.exists(session, update.warehouse_id):
         raise WarehouseNotFoundError(f"Aucun entrepôt avec l'id {update.warehouse_id}")

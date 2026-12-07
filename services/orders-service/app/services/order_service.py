@@ -7,6 +7,7 @@ from app.core.resilience import DependencyUnavailable
 from app.exceptions import (
     CustomerNotFoundError,
     IdempotencyConflictError,
+    InvalidTransitionError,
     OrderNotFoundError,
     ProductNotFoundError,
     ProductUnavailableError,
@@ -70,8 +71,23 @@ def replay(session: Session, order: Order, request: OrderRequest) -> OrderOut:
     return to_out(session, order)
 
 
-def list_orders(session: Session, status: str | None, limit: int) -> list[OrderOut]:
-    return [to_out(session, order) for order in order_repository.list_recent(session, status, limit)]
+def list_orders(session: Session, status: str | None, limit: int, product_id: int | None = None) -> list[OrderOut]:
+    return [to_out(session, order) for order in order_repository.list_recent(session, status, limit, product_id)]
+
+
+PREVIOUS_STATUS = {"en_preparation": "payee", "livree": "en_preparation"}
+
+
+def change_status(session: Session, order_id: int, status: str) -> OrderOut:
+    order = order_repository.get(session, order_id)
+    if order is None:
+        raise OrderNotFoundError(f"Commande {order_id} introuvable")
+    if order.status != status:
+        if order.status != PREVIOUS_STATUS[status]:
+            raise InvalidTransitionError(f"Une commande {order.status} ne peut pas passer à {status}")
+        order.status = status
+        session.commit()
+    return to_out(session, order)
 
 
 def get_order(session: Session, order_id: int) -> OrderOut:

@@ -39,6 +39,11 @@ class IdempotencyConflictError(AppError):
     code = "IDEMPOTENCY_CONFLICT"
 
 
+class InvalidTransitionError(AppError):
+    status_code = 409
+    code = "INVALID_TRANSITION"
+
+
 class UnauthorizedError(AppError):
     status_code = 401
     code = "UNAUTHORIZED"

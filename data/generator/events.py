@@ -25,13 +25,14 @@ def make_event(topic, key, event_type, payload):
 
 
 class Shop:
-    def __init__(self, refusal_rate, receipt_rate, seed=None, late_rate=0.0, late_minutes=10, initial_stock=None, bad_rate=0.0):
+    def __init__(self, refusal_rate, receipt_rate, seed=None, late_rate=0.0, late_minutes=10, initial_stock=None, bad_rate=0.0, abandon_rate=0.0):
         self.random = random.Random(seed)
         self.refusal_rate = refusal_rate
         self.receipt_rate = receipt_rate
         self.late_rate = late_rate
         self.late_minutes = late_minutes
         self.bad_rate = bad_rate
+        self.abandon_rate = abandon_rate
         initial_stock = initial_stock or DEFAULT_STOCK
         self.warehouse = {product_id: warehouse_id for product_id, (warehouse_id, quantity) in initial_stock.items()}
         self.next_order_id = FIRST_ORDER_ID
@@ -42,7 +43,17 @@ class Shop:
             for warehouse_id in CAPACITY
         }
 
+    def abandoned_cart(self):
+        session_id = f"s-{self.random.randrange(10**6):06d}"
+        product_id = self.random.choice(PRODUCT_IDS)
+        return [
+            make_event("clickstream", session_id, "page_view", {"session_id": session_id, "page": "product", "product_id": product_id}),
+            make_event("clickstream", session_id, "add_to_cart", {"session_id": session_id, "product_id": product_id, "quantity": self.random.randint(1, 3)}),
+        ]
+
     def new_order(self):
+        if self.abandon_rate and self.random.random() < self.abandon_rate:
+            return self.abandoned_cart()
         order_id = self.next_order_id
         self.next_order_id += 1
         session_id = f"s-{self.random.randrange(10**6):06d}"
@@ -56,7 +67,7 @@ class Shop:
             make_event("clickstream", session_id, "page_view", {"session_id": session_id, "page": "home", "product_id": None}),
             make_event("clickstream", session_id, "page_view", {"session_id": session_id, "page": "product", "product_id": products[0]}),
             make_event("clickstream", session_id, "add_to_cart", {"session_id": session_id, **lines[0]}),
-            make_event("orders.events", order_id, "order.created", {"order_id": order_id, "customer_id": customer_id, "total_cents": total, "items": priced}),
+            make_event("orders.events", order_id, "order.created", {"order_id": order_id, "customer_id": customer_id, "total_cents": total, "items": priced, "session_id": session_id}),
             make_event("stock.events", order_id, "stock.reserved", {"order_id": order_id, "items": lines}),
         ]
 

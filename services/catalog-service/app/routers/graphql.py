@@ -2,6 +2,7 @@ import strawberry
 from strawberry.fastapi import GraphQLRouter
 
 from app.core.database import get_collection
+from app.core.graphql_metrics import CountErrors
 from app.schemas.product import Product, ProductInput, ProductUpdate, to_product
 from app.security.auth import require_role
 from app.services import catalog_service
@@ -45,6 +46,11 @@ class Mutation:
     def archive_product(self, product_id: int) -> Product:
         return to_product(catalog_service.archive_product(get_collection(), product_id))
 
+    @strawberry.mutation(permission_classes=WRITE)
+    def delete_product(self, product_id: int) -> bool:
+        catalog_service.delete_product(get_collection(), product_id)
+        return True
 
-schema = strawberry.Schema(query=Query, mutation=Mutation)
+
+schema = strawberry.Schema(query=Query, mutation=Mutation, extensions=[CountErrors])
 router = GraphQLRouter(schema)

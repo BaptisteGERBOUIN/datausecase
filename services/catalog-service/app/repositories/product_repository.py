@@ -24,6 +24,10 @@ def insert(collection: Collection, product: dict) -> None:
     collection.insert_one(dict(product))
 
 
+def delete(collection: Collection, product_id: int) -> None:
+    collection.delete_one({"product_id": product_id})
+
+
 def update(collection: Collection, product_id: int, changes: dict) -> dict | None:
     return collection.find_one_and_update(
         {"product_id": product_id},

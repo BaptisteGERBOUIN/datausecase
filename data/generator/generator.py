@@ -13,8 +13,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger("generator")
 
 MODES = {
-    "normal": {"orders_per_second": 2, "refusal_rate": 0.05, "receipt_rate": 0.3},
-    "rush": {"orders_per_second": 20, "refusal_rate": 0.25, "receipt_rate": 0.45},
+    "normal": {"orders_per_second": 2, "refusal_rate": 0.05, "receipt_rate": 0.3, "abandon_rate": 0.02},
+    "rush": {"orders_per_second": 20, "refusal_rate": 0.25, "receipt_rate": 0.45, "abandon_rate": 0.01},
 }
 
 
@@ -58,7 +58,7 @@ def main():
             "message.timeout.ms": 5000,
         }
     )
-    shop = Shop(mode["refusal_rate"], mode["receipt_rate"], args.seed, args.late_rate, args.late_minutes, load_stock(), args.bad_rate)
+    shop = Shop(mode["refusal_rate"], mode["receipt_rate"], args.seed, args.late_rate, args.late_minutes, load_stock(), args.bad_rate, mode["abandon_rate"])
     result = {"delivered": 0, "failed": 0}
 
     def delivery_report(error, message):

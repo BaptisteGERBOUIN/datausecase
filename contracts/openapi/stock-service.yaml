@@ -65,6 +65,34 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /v1/inventory:
+    get:
+      tags: [stock]
+      summary: Stock de tous les produits
+      description: "Rôles autorisés : admin, catalog_manager, analyst, logistics, service_account."
+      responses:
+        "200":
+          description: Une ligne par produit, triée par product_id
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [product_id, warehouse_id, quantity]
+                  properties:
+                    product_id:
+                      type: integer
+                    warehouse_id:
+                      type: integer
+                    quantity:
+                      type: integer
+                      minimum: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /v1/inventory/{product_id}:
     parameters:
       - $ref: "#/components/parameters/ProductId"

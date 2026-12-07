@@ -1,5 +1,6 @@
 import logging
 
+from prometheus_client import Counter
 from sqlalchemy.orm import Session
 
 from app.clients import payment_client, stock_client
@@ -9,6 +10,7 @@ from app.models.order import Order
 from app.repositories import order_repository
 
 logger = logging.getLogger("saga")
+ORDERS = Counter("orders_total", "Commandes terminées par la Saga", ["status"])
 
 STATUS_AFTER_COMPENSATION = {
     "PAYMENT_REFUSED": "paiement_echec",
@@ -66,6 +68,7 @@ def compensate(session: Session, order: Order, reason: str) -> None:
 def finish(session: Session, order: Order, status: str, reason: str | None) -> None:
     order_repository.set_status(session, order, status, reason)
     session.commit()
+    ORDERS.labels(status).inc()
     logger.info("commande %s : %s (%s)", order.id, status, reason or "ok")
     if status == "payee":
         events.publish("orders.events", order.id, "order.paid", {"order_id": order.id, "total_cents": order.total_cents})

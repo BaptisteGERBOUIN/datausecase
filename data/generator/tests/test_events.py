@@ -83,3 +83,11 @@ def test_les_evenements_mal_formes_sont_volontaires():
     unknown = [event for topic, key, event in messages if event["payload"].get("product_id") == 999]
     assert len(negative) == 3
     assert len(unknown) == 3
+
+
+def test_un_panier_abandonne_ne_cree_pas_de_commande():
+    messages = run(Shop(0.0, 0.0, seed=4, abandon_rate=1.0), 20)
+    assert {event["type"] for topic, key, event in messages} == {"page_view", "add_to_cart"}
+    for topic, key, event in messages:
+        schema = json.loads((CONTRACTS / f"{topic}.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator(schema, format_checker=FormatChecker()).validate(event)

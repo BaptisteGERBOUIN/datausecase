@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     mongo_url: str = ""
     jwt_secret: str = ""
     orders_api_key: str = ""
+    catalog_api_key: str = ""
+    orders_url: str = "http://localhost:8001"
+    http_timeout_seconds: float = 2.0
 
 
 settings = Settings()

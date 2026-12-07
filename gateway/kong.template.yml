@@ -8,6 +8,10 @@ consumers:
         secret: __JWT_SECRET__
 
 plugins:
+  - name: prometheus
+    config:
+      status_code_metrics: true
+      latency_metrics: true
   - name: rate-limiting
     config:
       minute: 100
@@ -85,6 +89,20 @@ services:
       - name: catalog-graphql
         paths:
           - /v1/graphql
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              key_claim_name: iss
+              claims_to_verify:
+                - exp
+
+  - name: dashboard-api
+    url: http://dashboard-api:8006
+    routes:
+      - name: dashboard
+        paths:
+          - /v1/dashboard
         strip_path: false
         plugins:
           - name: jwt

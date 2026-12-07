@@ -59,7 +59,7 @@ def make_client(monkeypatch):
     def list_items(session, order_id):
         return world.items[order_id]
 
-    def list_recent(session, status, limit):
+    def list_recent(session, status, limit, product_id=None):
         return list(world.orders.values())[::-1][:limit]
 
     def list_to_recover(session, stale_before):
@@ -197,3 +197,18 @@ def test_lecture_sans_catalogue(monkeypatch):
     assert response.status_code == 200
     assert response.json()["items"][0]["product_name"] is None
     assert len(client.get("/v1/orders").json()) == 1
+
+
+def test_une_commande_payee_est_preparee_puis_livree(monkeypatch):
+    client, world = make_client(monkeypatch)
+    post(client)
+    assert client.patch("/v1/orders/1/status", json={"status": "livree"}).json()["code"] == "INVALID_TRANSITION"
+    assert client.patch("/v1/orders/1/status", json={"status": "en_preparation"}).json()["status"] == "en_preparation"
+    assert client.patch("/v1/orders/1/status", json={"status": "livree"}).json()["status"] == "livree"
+
+
+def test_une_commande_refusee_ne_peut_pas_etre_preparee(monkeypatch):
+    client, world = make_client(monkeypatch)
+    world.payment = "refused"
+    post(client)
+    assert client.patch("/v1/orders/1/status", json={"status": "en_preparation"}).status_code == 409

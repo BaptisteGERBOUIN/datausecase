@@ -4,10 +4,13 @@ import pytest
 from pyspark.sql import SparkSession
 
 from transforms import (
+    cart_alerts,
     fraud_alerts,
     orders_metrics,
     parse_events,
+    payment_alerts,
     prepare,
+    spike_alerts,
     stock_alerts,
     warehouse_alerts,
 )
@@ -110,3 +113,26 @@ def test_entrepot_au_dessus_de_90_pour_cent(spark):
     alerts = warehouse_alerts(events_from(spark, messages), 0.9).collect()
     assert [(alert.entity, alert.value) for alert in alerts] == [("warehouse:1", 93.0)]
     assert alerts[0].message == "Entrepôt 1 rempli à 93.0 %"
+
+
+def test_chaque_paiement_refuse_donne_une_alerte(spark):
+    alerts = payment_alerts(events_from(spark, refusals(3, 2))).collect()
+    assert sorted(alert.entity for alert in alerts) == ["order:0", "order:1"]
+    assert alerts[0].type == "payment_failed"
+
+
+def test_pic_de_commandes(spark):
+    messages = [event("order.created", {"order_id": index, "total_cents": 100}, str(index)) for index in range(3)]
+    assert spike_alerts(events_from(spark, messages), 4).count() == 0
+    alerts = spike_alerts(events_from(spark, messages), 3).collect()
+    assert [(alert.entity, alert.value) for alert in alerts] == [("shop:1", 3.0)]
+
+
+def test_seul_le_panier_sans_commande_est_abandonne(spark):
+    messages = [
+        event("add_to_cart", {"session_id": "s-000001", "product_id": 1, "quantity": 2}, "1"),
+        event("add_to_cart", {"session_id": "s-000002", "product_id": 1, "quantity": 1}, "2"),
+        event("order.created", {"order_id": 9, "session_id": "s-000002", "total_cents": 100}, "3"),
+    ]
+    alerts = cart_alerts(events_from(spark, messages), "2 minutes").collect()
+    assert [(alert.entity, alert.value) for alert in alerts] == [("session:s-000001", 2.0)]

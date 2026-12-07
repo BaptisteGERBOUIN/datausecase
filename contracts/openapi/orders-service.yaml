@@ -29,7 +29,7 @@ paths:
   /v1/orders:
     get:
       summary: Lister les commandes récentes
-      description: "Rôles autorisés : admin, analyst, logistics, service_account."
+      description: "Rôles autorisés : admin, analyst, logistics, service_account (jeton, ou clé X-API-Key du catalogue)."
       parameters:
         - name: status
           in: query
@@ -44,6 +44,13 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
+        - name: product_id
+          in: query
+          required: false
+          description: Ne garder que les commandes contenant ce produit.
+          schema:
+            type: integer
+            minimum: 1
       responses:
         "200":
           description: Les commandes, de la plus récente à la plus ancienne
@@ -105,6 +112,46 @@ paths:
         "422":
           $ref: "#/components/responses/Error"
         "503":
+          $ref: "#/components/responses/Error"
+
+  /v1/orders/{order_id}/status:
+    patch:
+      summary: Faire avancer la préparation d'une commande
+      description: "payee puis en_preparation puis livree. Rôles autorisés : admin, logistics."
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [en_preparation, livree]
+      responses:
+        "200":
+          description: La commande à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
           $ref: "#/components/responses/Error"
 
   /v1/orders/{order_id}:

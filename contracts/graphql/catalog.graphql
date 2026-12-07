@@ -44,4 +44,5 @@ type Mutation {
   createProduct(input: ProductInput!): Product!
   updateProduct(productId: Int!, changes: ProductUpdate!): Product!
   archiveProduct(productId: Int!): Product!
+  deleteProduct(productId: Int!): Boolean!
 }

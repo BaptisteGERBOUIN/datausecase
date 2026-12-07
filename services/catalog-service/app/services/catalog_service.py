@@ -1,6 +1,7 @@
 from pymongo.collection import Collection
 
-from app.exceptions import InvalidProductError, ProductNotFoundError
+from app.clients import orders_client
+from app.exceptions import InvalidProductError, ProductNotFoundError, ProductOrderedError
 from app.repositories import product_repository
 
 CATEGORIES = ["casque", "enceinte", "souris", "chargeur", "cable"]
@@ -47,3 +48,11 @@ def archive_product(collection: Collection, product_id: int) -> dict:
     if product is None:
         raise ProductNotFoundError(f"Aucun produit avec l'id {product_id}")
     return product
+
+
+def delete_product(collection: Collection, product_id: int) -> None:
+    if product_repository.find_by_id(collection, product_id) is None:
+        raise ProductNotFoundError(f"Aucun produit avec l'id {product_id}")
+    if orders_client.is_ordered(product_id):
+        raise ProductOrderedError("Ce produit a déjà été commandé : archivez-le au lieu de le supprimer")
+    product_repository.delete(collection, product_id)

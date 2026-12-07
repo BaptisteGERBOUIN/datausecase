@@ -1,4 +1,5 @@
 """Accès à la table inventory.stock. Seul endroit où l'on parle SQL pour le stock."""
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -14,6 +15,10 @@ def get_by_product_id(session: Session, product_id: int) -> Stock | None:
     product_id est la clé primaire de Stock : session.get(Modèle, clé) fait exactement ça et renvoie None (pas d'exception) si rien ne correspond.
     """
     return session.get(Stock, product_id)
+
+
+def list_all(session: Session) -> list[Stock]:
+    return list(session.scalars(select(Stock).order_by(Stock.product_id)))
 
 
 def upsert(session: Session, product_id: int, warehouse_id: int, quantity: int) -> None:

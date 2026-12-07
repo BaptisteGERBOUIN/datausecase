@@ -27,6 +27,7 @@ def bearer(role, minutes=15, token_type="access"):
 EVERY_READER = ["admin", "catalog_manager", "analyst", "logistics", "service_account"]
 MATRIX = [
     ("GET", "/v1/warehouses", ["admin", "analyst", "logistics"]),
+    ("GET", "/v1/inventory", EVERY_READER),
     ("GET", "/v1/inventory/1", EVERY_READER),
     ("PUT", "/v1/inventory/1", ["admin", "logistics", "service_account"]),
     ("POST", "/v1/reservations", ["admin", "service_account"]),

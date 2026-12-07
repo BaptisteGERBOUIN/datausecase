@@ -1,0 +1,226 @@
+openapi: 3.0.3
+info:
+  title: Market - dashboard-api
+  version: 1.0.0
+  description: |
+    Prépare les données des écrans. Lit les topics Spark (metrics.orders, alerts), le Data Lake
+    (compte en lecture seule), Prometheus, et appelle Stock et Catalogue avec le jeton de l'utilisateur.
+
+servers:
+  - url: http://localhost:8006
+
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      summary: Sonde de vie
+      security: []
+      responses:
+        "200":
+          description: Le service répond
+
+  /v1/dashboard/summary:
+    get:
+      summary: "Vue d'ensemble : chiffres du jour, commandes par heure, stock, alertes"
+      description: "Rôles autorisés : admin, catalog_manager, analyst, logistics."
+      responses:
+        "200":
+          description: La section stock est nulle si Stock ou Catalogue ne répond pas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Summary"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+
+  /v1/dashboard/logistics:
+    get:
+      summary: Entrepôts en direct, chiffres du Data Lake, alertes de remplissage
+      description: "Rôles autorisés : admin, analyst, logistics."
+      responses:
+        "200":
+          description: warehouses ou lake est nul si la source ne répond pas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Logistics"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+
+  /v1/dashboard/health:
+    get:
+      summary: Santé de la plateforme, calculée à partir de Prometheus
+      description: "Rôles autorisés : admin, catalog_manager, analyst, logistics."
+      responses:
+        "200":
+          description: Un élément par composant
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Component"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Error:
+      description: Erreur
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+
+  schemas:
+    Today:
+      type: object
+      required: [orders, paid, cancelled, revenue_cents, average_basket_cents]
+      properties:
+        orders: {type: integer}
+        paid: {type: integer}
+        cancelled: {type: integer}
+        revenue_cents: {type: integer}
+        average_basket_cents: {type: integer}
+
+    Hour:
+      type: object
+      required: [hour, orders]
+      properties:
+        hour: {type: integer, minimum: 0, maximum: 23}
+        orders: {type: integer}
+
+    LowStock:
+      type: object
+      required: [product_id, name, quantity, warehouse_id]
+      properties:
+        product_id: {type: integer}
+        name: {type: string}
+        quantity: {type: integer}
+        warehouse_id: {type: integer}
+
+    Stock:
+      type: object
+      required: [products, out_of_stock_rate, low_stock]
+      properties:
+        products: {type: integer}
+        out_of_stock_rate: {type: number, description: En pourcentage}
+        low_stock:
+          type: array
+          items:
+            $ref: "#/components/schemas/LowStock"
+
+    Alert:
+      type: object
+      required: [alert_id, type, severity, entity, message, value, window_start, window_end]
+      properties:
+        alert_id: {type: string}
+        type: {type: string}
+        severity: {type: string, enum: [low, medium, high]}
+        entity: {type: string}
+        message: {type: string}
+        value: {type: number}
+        window_start: {type: string, format: date-time}
+        window_end: {type: string, format: date-time}
+
+    Summary:
+      type: object
+      required: [today, orders_per_hour, stock, alerts]
+      properties:
+        today:
+          $ref: "#/components/schemas/Today"
+        orders_per_hour:
+          type: array
+          items:
+            $ref: "#/components/schemas/Hour"
+        stock:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Stock"
+        alerts:
+          type: array
+          description: Les dernières alertes de chaque type
+          items:
+            $ref: "#/components/schemas/Alert"
+
+    Warehouse:
+      type: object
+      required: [id, name, capacity_units, used_units, fill_percent, status]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        capacity_units: {type: integer}
+        used_units: {type: integer}
+        fill_percent: {type: number}
+        status: {type: string, enum: [normal, saturation_proche, alerte]}
+
+    Movement:
+      type: object
+      required: [event_date, warehouse_id, units_in, units_out]
+      properties:
+        event_date: {type: string, format: date}
+        warehouse_id: {type: integer}
+        units_in: {type: integer}
+        units_out: {type: integer}
+
+    Lake:
+      type: object
+      required: [updated_at, warehouse_fill, movements]
+      properties:
+        updated_at: {type: string, format: date-time}
+        warehouse_fill:
+          type: array
+          items:
+            type: object
+        movements:
+          type: array
+          items:
+            $ref: "#/components/schemas/Movement"
+
+    Logistics:
+      type: object
+      required: [warehouses, lake, alerts]
+      properties:
+        warehouses:
+          nullable: true
+          type: array
+          items:
+            $ref: "#/components/schemas/Warehouse"
+        lake:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Lake"
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+
+    Component:
+      type: object
+      required: [name, status, detail]
+      properties:
+        name: {type: string}
+        status: {type: string, enum: [ok, degrade, panne, inconnu]}
+        p95_ms: {type: number, nullable: true}
+        error_rate: {type: number, nullable: true, description: En pourcentage}
+        throughput: {type: number, nullable: true, description: Requêtes ou messages par seconde}
+        detail: {type: string}

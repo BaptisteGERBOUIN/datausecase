@@ -10,7 +10,7 @@ PAYLOAD = StructType(
             "quantity", "occupied_units", "capacity_units",
         )
     ]
-    + [StructField(name, StringType()) for name in ("status", "reason", "source", "movement")]
+    + [StructField(name, StringType()) for name in ("status", "reason", "source", "movement", "session_id")]
 )
 
 EVENT = StructType(
@@ -114,4 +114,49 @@ def warehouse_alerts(events: DataFrame, threshold: float = 0.9) -> DataFrame:
         fills, "warehouse_full", "medium",
         F.concat(F.lit("warehouse:"), F.col("warehouse_id").cast("string")),
         F.format_string("Entrepôt %d rempli à %.1f %%", F.col("warehouse_id"), F.col("value")),
+    )
+
+
+def payment_alerts(events: DataFrame) -> DataFrame:
+    refused = events.where(F.col("type") == "payment.refused").select(
+        F.struct(F.col("event_time").alias("start"), F.col("event_time").alias("end")).alias("window"),
+        "order_id",
+        "customer_id",
+        F.col("amount_cents").alias("value"),
+    )
+    return to_alert(
+        refused, "payment_failed", "medium",
+        F.concat(F.lit("order:"), F.col("order_id").cast("string")),
+        F.format_string("Paiement refusé pour la commande %d (client %d)", F.col("order_id"), F.col("customer_id")),
+    )
+
+
+def spike_alerts(events: DataFrame, threshold: int = 300) -> DataFrame:
+    counts = (
+        events.where(F.col("type") == "order.created")
+        .groupBy(F.window("event_time", "1 minute"))
+        .agg(F.count("*").alias("value"))
+        .where(F.col("value") >= threshold)
+    )
+    return to_alert(
+        counts, "order_spike", "medium",
+        F.lit("shop:1"),
+        F.format_string("Pic de commandes : %d en 1 minute", F.col("value")),
+    )
+
+
+def cart_alerts(events: DataFrame, gap: str = "30 minutes") -> DataFrame:
+    sessions = (
+        events.where(F.col("type").isin("add_to_cart", "order.created") & F.col("session_id").isNotNull())
+        .groupBy(F.session_window("event_time", gap).alias("window"), F.col("session_id"))
+        .agg(
+            F.coalesce(F.sum(F.when(F.col("type") == "add_to_cart", F.col("quantity"))), F.lit(0)).alias("value"),
+            F.count(F.when(F.col("type") == "order.created", 1)).alias("orders"),
+        )
+        .where((F.col("value") > 0) & (F.col("orders") == 0))
+    )
+    return to_alert(
+        sessions, "abandoned_cart", "low",
+        F.concat(F.lit("session:"), F.col("session_id")),
+        F.format_string("Panier abandonné (%d article(s), session %s)", F.col("value"), F.col("session_id")),
     )

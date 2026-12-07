@@ -7,9 +7,9 @@
   "additionalProperties": false,
   "properties": {
     "alert_id": {"type": "string", "description": "type|entité|début de fenêtre : identifiant stable"},
-    "type": {"enum": ["fraud_suspicion", "stock_low", "warehouse_full"]},
-    "severity": {"enum": ["medium", "high"]},
-    "entity": {"type": "string", "pattern": "^(customer|product|warehouse):[0-9]+$"},
+    "type": {"enum": ["fraud_suspicion", "stock_low", "warehouse_full", "payment_failed", "order_spike", "abandoned_cart"]},
+    "severity": {"enum": ["low", "medium", "high"]},
+    "entity": {"type": "string", "pattern": "^((customer|product|warehouse|order|shop):[0-9]+|session:s-[0-9]+)$"},
     "message": {"type": "string"},
     "value": {"type": "number"},
     "window_start": {"type": "string", "format": "date-time"},

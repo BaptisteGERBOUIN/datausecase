@@ -1,18 +1,18 @@
 """Point d'entrée du service Commandes : crée l'application FastAPI."""
 import asyncio
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+from prometheus_client import Gauge
 
 from app.clients import catalog_client, payment_client, stock_client
 from app.core import events
 from app.core.config import settings
+from app.core.observability import setup_observability
 from app.exceptions import register_exception_handlers
 from app.routers import orders
 from app.services.recovery import recovery_loop
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 
 @asynccontextmanager
@@ -25,6 +25,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Market - service Commandes", version="1.0.0", lifespan=lifespan)
 register_exception_handlers(app)
+setup_observability(app, settings.service_name)
+HTTPXClientInstrumentor().instrument()
+
+BREAKER_STATES = {"closed": 0, "half_open": 1, "open": 2}
+circuit_gauge = Gauge("circuit_breaker_state", "État du circuit : 0 fermé, 1 à moitié ouvert, 2 ouvert", ["dependency"])
+for dependency in (catalog_client.client, stock_client.client, payment_client.client):
+    circuit_gauge.labels(dependency.name).set_function(lambda client=dependency: BREAKER_STATES[client.breaker.state])
 
 
 @app.get("/health", tags=["observabilité"])
