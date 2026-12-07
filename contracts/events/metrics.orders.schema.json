@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Topic metrics.orders",
+  "description": "Commandes par fenêtre glissante d'une minute (pas de 10 secondes). Clé Kafka : window_start. Le message est ré-émis à chaque mise à jour : le lecteur garde le dernier de chaque fenêtre.",
+  "type": "object",
+  "required": ["window_start", "window_end", "created", "paid", "cancelled", "revenue_cents"],
+  "additionalProperties": false,
+  "properties": {
+    "window_start": {"type": "string", "format": "date-time"},
+    "window_end": {"type": "string", "format": "date-time"},
+    "created": {"type": "integer", "minimum": 0},
+    "paid": {"type": "integer", "minimum": 0},
+    "cancelled": {"type": "integer", "minimum": 0},
+    "revenue_cents": {"type": "integer", "minimum": 0}
+  }
+}
