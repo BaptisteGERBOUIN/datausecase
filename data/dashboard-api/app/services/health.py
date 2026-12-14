@@ -8,6 +8,7 @@ logger = logging.getLogger("health")
 ERROR_LIMIT = 5.0
 P95_LIMIT_MS = 1000.0
 LAG_LIMIT = 1000
+BROKERS = 3
 
 SERVICES = [
     ("Commandes", "orders-service"),
@@ -27,6 +28,7 @@ QUERIES = {
     "gateway_p95": "histogram_quantile(0.95, sum by (le) (rate(kong_request_latency_ms_bucket[1m])))",
     "kafka_rps": 'sum(rate(kafka_topic_partition_current_offset{topic!~"__.*"}[1m]))',
     "lag": "streaming_consumer_lag",
+    "brokers": "kafka_brokers",
 }
 
 
@@ -91,9 +93,18 @@ def platform() -> list[dict]:
     ]
     lag = single(data["lag"])
     pipeline_up = up.get("kafka") == 1 and up.get("spark-streaming") == 1
-    problem = f"retard de {lag:.0f} messages" if lag is not None and lag > LAG_LIMIT else ""
+    brokers = single(data["brokers"])
+    problems = []
+    details = []
+    if brokers is not None:
+        details.append(f"{brokers:.0f} brokers sur {BROKERS}")
+        if brokers < BROKERS:
+            problems.append(details[-1])
+    if lag is not None:
+        details.append(f"retard : {lag:.0f} messages")
+        if lag > LAG_LIMIT:
+            problems.append(f"retard de {lag:.0f} messages")
     result.append(
-        component("Pipeline Kafka", pipeline_up, None, single(data["kafka_rps"]), 0, problem,
-                  f"retard : {lag:.0f} messages" if lag is not None else "")
+        component("Pipeline Kafka", pipeline_up, None, single(data["kafka_rps"]), 0, ", ".join(problems), ", ".join(details))
     )
     return result

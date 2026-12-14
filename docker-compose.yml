@@ -51,6 +51,36 @@ x-service-healthcheck: &service-healthcheck
   start_period: 10s                   # laisser le temps à uvicorn de démarrer
 
 
+x-kafka-servers: &kafka-servers kafka-1:19092,kafka-2:19092,kafka-3:19092
+
+x-kafka: &kafka
+  image: apache/kafka:3.9.0
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 > /dev/null 2>&1"]
+    interval: 10s
+    timeout: 10s
+    retries: 10
+    start_period: 20s
+
+x-kafka-environment: &kafka-environment
+  CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093
+  KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+  KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_MIN_INSYNC_REPLICAS: 2
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_LOG_RETENTION_HOURS: 24
+  KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+
+
 services:
 
   # ===================================================================
@@ -179,7 +209,7 @@ services:
       STOCK_URL: http://stock-service:8002
       PAYMENT_URL: http://payment-service:8003
       CATALOG_API_KEY: ${CATALOG_API_KEY:?définir CATALOG_API_KEY dans .env}
-      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KAFKA_BOOTSTRAP_SERVERS: *kafka-servers
     ports:
       - "8001:8001"
     healthcheck:
@@ -319,46 +349,54 @@ services:
 
 
   # ===================================================================
-  # 5. KAFKA (un seul broker, mode KRaft : sans Zookeeper)
-  # Les conteneurs parlent à kafka:19092, ton PC à localhost:9092.
+  # 5. KAFKA (3 brokers, mode KRaft : sans Zookeeper, quorum de 2 sur 3)
+  # Les conteneurs parlent à kafka-N:19092, ton PC à localhost:29092, 29093 ou 29094.
   # ===================================================================
 
-  kafka:
-    image: apache/kafka:3.9.0
-    restart: unless-stopped
+  kafka-1:
+    <<: *kafka
     environment:
+      <<: *kafka-environment
       KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_LOG_RETENTION_HOURS: 24
-      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-1:19092,EXTERNAL://localhost:29092
     ports:
-      - "9092:9092"
+      - "29092:9092"
     volumes:
-      - kafka_data:/var/lib/kafka/data
-    healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 > /dev/null 2>&1"]
-      interval: 10s
-      timeout: 10s
-      retries: 10
-      start_period: 20s
+      - kafka1_data:/var/lib/kafka/data
+
+  kafka-2:
+    <<: *kafka
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: 2
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:19092,EXTERNAL://localhost:29093
+    ports:
+      - "29093:9092"
+    volumes:
+      - kafka2_data:/var/lib/kafka/data
+
+  kafka-3:
+    <<: *kafka
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: 3
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:19092,EXTERNAL://localhost:29094
+    ports:
+      - "29094:9092"
+    volumes:
+      - kafka3_data:/var/lib/kafka/data
 
   kafka-init:
     image: apache/kafka:3.9.0
     restart: "no"
     depends_on:
-      kafka:
+      kafka-1:
         condition: service_healthy
-    entrypoint: ["sh", "-c", "for topic in orders.events payments.events stock.events logistics.movements clickstream alerts metrics.orders; do /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1; done"]
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
+        condition: service_healthy
+    entrypoint: ["sh", "-c", "for topic in orders.events payments.events stock.events logistics.movements clickstream alerts metrics.orders; do /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:19092,kafka-2:19092,kafka-3:19092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 3; done"]
 
   spark-streaming:
     build: ./data/streaming
@@ -368,7 +406,7 @@ services:
       kafka-init:
         condition: service_completed_successfully
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KAFKA_BOOTSTRAP_SERVERS: *kafka-servers
       WATERMARK: 2 minutes
       TRIGGER: ${STREAMING_TRIGGER:-5 seconds}
       SPARK_CORES: ${STREAMING_CORES:-4}
@@ -380,7 +418,7 @@ services:
     ports:
       - "4040:4040"
     volumes:
-      - spark_checkpoints:/checkpoints
+      - spark_checkpoints_cluster:/checkpoints
 
   generator:
     build: ./data/generator
@@ -390,7 +428,7 @@ services:
       kafka-init:
         condition: service_completed_successfully
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KAFKA_BOOTSTRAP_SERVERS: *kafka-servers
       STOCK_URL: http://stock-service:8002
       ORDERS_API_KEY: ${ORDERS_API_KEY:?définir ORDERS_API_KEY dans .env}
 
@@ -499,7 +537,7 @@ services:
       POSTGRES_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       LAKE_DB_PASSWORD: ${LAKE_DB_PASSWORD}
       MONGO_URL: mongodb://lakehouse_reader:${LAKE_DB_PASSWORD}@mongo:27017/market?authSource=market
-      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KAFKA_BOOTSTRAP_SERVERS: *kafka-servers
       PSEUDO_SALT: ${PSEUDO_SALT:?définir PSEUDO_SALT dans .env}
 
 
@@ -541,7 +579,7 @@ services:
     depends_on:
       kafka-init:
         condition: service_completed_successfully
-    command: ["--kafka.server=kafka:19092"]
+    command: ["--kafka.server=kafka-1:19092", "--kafka.server=kafka-2:19092", "--kafka.server=kafka-3:19092", "--refresh.metadata=5s"]
 
   # ===================================================================
   # 8. TABLEAU DE BORD ET INTERFACE
@@ -560,7 +598,7 @@ services:
       SERVICE_NAME: dashboard-api
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       JWT_SECRET: ${JWT_SECRET}
-      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KAFKA_BOOTSTRAP_SERVERS: *kafka-servers
       STOCK_URL: http://stock-service:8002
       CATALOG_URL: http://catalog-service:8004
       PROMETHEUS_URL: http://prometheus:9090
@@ -593,6 +631,8 @@ services:
 volumes:
   pg_data:
   mongo_data:
-  kafka_data:
-  spark_checkpoints:
+  kafka1_data:
+  kafka2_data:
+  kafka3_data:
+  spark_checkpoints_cluster:
   minio_data:

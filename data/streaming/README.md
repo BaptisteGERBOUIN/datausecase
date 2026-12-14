@@ -17,7 +17,7 @@ Les seuils se règlent dans `docker-compose.yml` (`WATERMARK`, `FRAUD_THRESHOLD`
 docker compose up -d spark-streaming
 docker compose logs -f spark-streaming
 docker compose run --rm --no-deps generator --mode rush --duration 30
-docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:19092 --topic alerts --from-beginning
+docker compose exec kafka-1 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:19092 --topic alerts --from-beginning
 ```
 
 Tests (dans le conteneur, Java n'est pas nécessaire sur le PC) :

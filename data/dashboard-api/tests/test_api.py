@@ -113,3 +113,17 @@ def test_le_contrat_et_le_service_ont_les_memes_chemins():
     contract = (Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "dashboard-api.yaml").read_text(encoding="utf-8")
     for path in app.openapi()["paths"]:
         assert f"\n  {path}:" in contract, path
+
+
+def test_un_broker_kafka_manquant_degrade_le_pipeline(client, monkeypatch):
+    def prometheus(expression):
+        if expression == "up":
+            return [sample(1, service="kafka"), sample(1, service="spark-streaming")]
+        if expression == "kafka_brokers":
+            return [sample(2)]
+        return []
+
+    monkeypatch.setattr(upstream, "prometheus", prometheus)
+    body = client.get("/v1/dashboard/health", headers=bearer("admin")).json()
+    pipeline = next(item for item in body if item["name"] == "Pipeline Kafka")
+    assert (pipeline["status"], pipeline["detail"]) == ("degrade", "2 brokers sur 3")

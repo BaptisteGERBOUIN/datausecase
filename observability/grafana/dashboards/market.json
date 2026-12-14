@@ -360,6 +360,39 @@
     {
       "id": 12,
       "type": "timeseries",
+      "title": "Brokers Kafka en ligne (3 attendus, quorum à 2)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_brokers",
+          "legendFormat": "brokers",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
       "title": "Débit Kafka (messages par seconde)",
       "datasource": {
         "type": "prometheus",
@@ -369,7 +402,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 28
+        "y": 35
       },
       "targets": [
         {
@@ -393,7 +426,7 @@
       "options": {}
     },
     {
-      "id": 13,
+      "id": 14,
       "type": "timeseries",
       "title": "Retard de Spark en messages (cible < 1 000)",
       "datasource": {
@@ -404,7 +437,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 28
+        "y": 35
       },
       "targets": [
         {
@@ -426,7 +459,7 @@
       "options": {}
     },
     {
-      "id": 14,
+      "id": 15,
       "type": "timeseries",
       "title": "Lignes traitées par seconde",
       "datasource": {
@@ -437,7 +470,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 28
+        "y": 35
       },
       "targets": [
         {
@@ -459,7 +492,7 @@
       "options": {}
     },
     {
-      "id": 15,
+      "id": 16,
       "type": "timeseries",
       "title": "Âge de l'événement le plus ancien du lot (latence)",
       "datasource": {
@@ -470,7 +503,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 35
+        "y": 42
       },
       "targets": [
         {
@@ -494,7 +527,7 @@
       "options": {}
     },
     {
-      "id": 16,
+      "id": 17,
       "type": "timeseries",
       "title": "Alertes métier émises (rupture, entrepôt, fraude)",
       "datasource": {
@@ -505,7 +538,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 35
+        "y": 42
       },
       "targets": [
         {
@@ -527,19 +560,19 @@
       "options": {}
     },
     {
-      "id": 17,
+      "id": 18,
       "type": "row",
       "title": "Paiement, analystes, catalogue",
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 42
+        "y": 49
       },
       "panels": []
     },
     {
-      "id": 18,
+      "id": 19,
       "type": "timeseries",
       "title": "Paiement : temps de réponse p99 (cible < 2 s)",
       "datasource": {
@@ -550,7 +583,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 43
+        "y": 50
       },
       "targets": [
         {
@@ -574,7 +607,7 @@
       "options": {}
     },
     {
-      "id": 19,
+      "id": 20,
       "type": "timeseries",
       "title": "Fraîcheur des ventes (cible < 60 s)",
       "datasource": {
@@ -585,7 +618,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 43
+        "y": 50
       },
       "targets": [
         {
@@ -609,7 +642,7 @@
       "options": {}
     },
     {
-      "id": 20,
+      "id": 21,
       "type": "timeseries",
       "title": "Événements en retard écartés",
       "datasource": {
@@ -620,7 +653,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 43
+        "y": 50
       },
       "targets": [
         {
@@ -642,7 +675,7 @@
       "options": {}
     },
     {
-      "id": 21,
+      "id": 22,
       "type": "timeseries",
       "title": "Catalogue : erreurs GraphQL",
       "datasource": {
@@ -653,7 +686,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 50
+        "y": 57
       },
       "targets": [
         {
@@ -675,7 +708,7 @@
       "options": {}
     },
     {
-      "id": 22,
+      "id": 23,
       "type": "timeseries",
       "title": "Catalogue : temps de réponse p95",
       "datasource": {
@@ -686,7 +719,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 50
+        "y": 57
       },
       "targets": [
         {

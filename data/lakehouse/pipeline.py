@@ -123,7 +123,7 @@ def ingest_events(spark):
     before = read(spark, "raw", "events").count()
     (
         stream.writeStream.format("delta")
-        .option("checkpointLocation", f"{LAKE}/_checkpoints/raw_events")
+        .option("checkpointLocation", f"{LAKE}/_checkpoints/raw_events_cluster")
         .outputMode("append")
         .trigger(availableNow=True)
         .start(path("raw", "events"))

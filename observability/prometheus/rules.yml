@@ -43,6 +43,13 @@ groups:
         annotations:
           summary: "Circuit ouvert vers {{ $labels.dependency }}"
 
+      - alert: BrokerKafkaManquant
+        expr: kafka_brokers < 3
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kafka : {{ $value }} broker(s) en ligne sur 3"
+
       - alert: RetardKafkaEleve
         expr: streaming_consumer_lag > 1000
         for: 1m

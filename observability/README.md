@@ -20,6 +20,7 @@ Mêmes noms dans les 5 services (`/metrics`) : `http_requests_total{service, met
 | TauxErreurEleve | plus de 5 % d'erreurs 5xx pendant 15 s |
 | ReponsesLentes | 95 % des réponses au-dessus de 1 s pendant 15 s |
 | CircuitOuvert | un circuit breaker est ouvert |
+| BrokerKafkaManquant | moins de 3 brokers en ligne |
 | RetardKafkaEleve | plus de 1 000 messages de retard pendant 1 minute |
 
 Un service est **dégradé** s'il ne répond plus, s'il renvoie trop d'erreurs ou s'il répond trop lentement.

@@ -22,6 +22,7 @@ ROWS = [
         ("timeseries", "Commandes terminées par statut", [("sum by (status) (increase(orders_total[5m]))", "{{status}}")], None, 8),
     ]),
     ("Flux temps réel (admin, logistique)", [
+        ("timeseries", "Brokers Kafka en ligne (3 attendus, quorum à 2)", [("kafka_brokers", "brokers")], None, 24),
         ("timeseries", "Débit Kafka (messages par seconde)",
          [('sum by (topic) (rate(kafka_topic_partition_current_offset{topic!~"__.*"}[1m]))', "{{topic}}")], "cps", 8),
         ("timeseries", "Retard de Spark en messages (cible < 1 000)", [("streaming_consumer_lag", "retard")], None, 8),
