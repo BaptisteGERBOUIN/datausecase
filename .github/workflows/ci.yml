@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  qualite:
+    name: Analyse du code et contrats
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r ci/requirements.txt
+      - run: ruff check .
+      - run: python ci/valider_contrats.py
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dossier:
+          - services/auth-service
+          - services/catalog-service
+          - services/orders-service
+          - services/payment-service
+          - services/stock-service
+          - data/dashboard-api
+          - data/generator
+          - ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+        working-directory: ${{ matrix.dossier }}
+      - run: python -m pytest -q
+        working-directory: ${{ matrix.dossier }}
+
+  tests-spark:
+    name: Tests Spark
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dossier: [data/streaming, data/lakehouse]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t spark-tests ${{ matrix.dossier }}
+      - run: docker run --rm -w /app --entrypoint python3 spark-tests -m pytest -q -p no:cacheprovider
+
+  integration:
+    name: Parcours complet et pannes
+    runs-on: ubuntu-latest
+    needs: [qualite, tests]
+    timeout-minutes: 30
+    env:
+      STREAMING_CORES: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r ci/requirements.txt
+      - name: Créer des secrets jetables
+        run: bash ci/env_ci.sh
+      - run: docker compose build
+      - run: docker compose up -d
+      - run: docker compose up -d --wait kong ui
+      - name: Parcours de bout en bout
+        run: python -m pytest ci/integration -v -m "not panne"
+      - name: Scénarios de panne
+        run: python -m pytest ci/integration -v -s -m panne
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose logs --tail 100

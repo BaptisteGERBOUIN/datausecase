@@ -1,0 +1,10 @@
+line-length = 120
+target-version = "py312"
+extend-exclude = ["**/.venv"]
+
+[lint]
+select = ["E", "F", "W", "B"]
+ignore = ["B007", "B008", "B904", "E501", "W291", "W293"]
+
+[lint.per-file-ignores]
+"**/tests/*.py" = ["F401", "F811"]
