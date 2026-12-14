@@ -119,7 +119,7 @@ def list_orders(
             return []
         customer_id = customer.id
     orders = order_repository.list_recent(session, status, limit, product_id, customer_id)
-    return [to_out(session, order) for order in orders]
+    return to_out_many(session, orders)
 
 
 def can_read(session: Session, caller: Caller, order: Order) -> bool:
@@ -158,11 +158,23 @@ def get_order(session: Session, order_id: int, caller: Caller) -> OrderOut:
     return result
 
 
+def to_out_many(session: Session, orders: list[Order]) -> list[OrderOut]:
+    if not orders:
+        return []
+    customers = order_repository.customers_by_id(session, {order.customer_id for order in orders})
+    items = order_repository.items_by_order(session, [order.id for order in orders])
+    return [build_out(order, customers[order.customer_id], items.get(order.id, [])) for order in orders]
+
+
 def to_out(session: Session, order: Order) -> OrderOut:
     customer = order_repository.get_customer(session, order.customer_id)
-    items = [
+    return build_out(order, customer, order_repository.list_items(session, order.id))
+
+
+def build_out(order: Order, customer: Customer, items: list) -> OrderOut:
+    lines = [
         OrderLine(product_id=item.product_id, quantity=item.quantity, unit_price_cents=item.unit_price_cents)
-        for item in order_repository.list_items(session, order.id)
+        for item in items
     ]
     return OrderOut(
         id=order.id,
@@ -173,5 +185,5 @@ def to_out(session: Session, order: Order) -> OrderOut:
         failure_reason=order.failure_reason,
         total_cents=order.total_cents,
         created_at=order.created_at,
-        items=items,
+        items=lines,
     )

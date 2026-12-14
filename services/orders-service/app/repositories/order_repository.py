@@ -21,6 +21,19 @@ def create_customer(session: Session, user_id: int, name: str, email: str) -> Cu
     return customer
 
 
+def customers_by_id(session: Session, customer_ids: set[int]) -> dict[int, Customer]:
+    query = select(Customer).where(Customer.id.in_(customer_ids))
+    return {customer.id: customer for customer in session.scalars(query)}
+
+
+def items_by_order(session: Session, order_ids: list[int]) -> dict[int, list[OrderItem]]:
+    query = select(OrderItem).where(OrderItem.order_id.in_(order_ids)).order_by(OrderItem.product_id)
+    found: dict[int, list[OrderItem]] = {}
+    for item in session.scalars(query):
+        found.setdefault(item.order_id, []).append(item)
+    return found
+
+
 def get(session: Session, order_id: int) -> Order | None:
     return session.get(Order, order_id)
 

@@ -63,10 +63,17 @@ def make_client(monkeypatch):
         found = [o for o in world.orders.values() if customer_id in (None, o.customer_id)]
         return found[::-1][:limit]
 
+    def customers_by_id(session, customer_ids):
+        return {customer_id: order_repository.get_customer(session, customer_id) for customer_id in customer_ids}
+
+    def items_by_order(session, order_ids):
+        return {order_id: world.items[order_id] for order_id in order_ids}
+
     def list_to_recover(session, stale_before):
         return [o for o in world.orders.values() if o.status == "compensation_en_attente"]
 
-    for function in (create, get_customer, get, find_by_key, list_items, list_recent, list_to_recover):
+    for function in (create, get_customer, get, find_by_key, list_items, list_recent, list_to_recover,
+                     customers_by_id, items_by_order):
         monkeypatch.setattr(order_repository, function.__name__, function)
 
     def get_product(product_id):

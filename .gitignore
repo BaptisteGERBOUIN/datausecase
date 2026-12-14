@@ -18,3 +18,5 @@ volumes/
 *.pptx
 *.pdf
 Comprendre l'architecture Market.html
+# Sauvegardes locales (données clients : jamais dans le dépôt)
+sauvegardes/

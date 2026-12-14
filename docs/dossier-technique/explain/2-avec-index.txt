@@ -1,0 +1,75 @@
+=== Q1 : 20 dernières commandes
+                                                                 QUERY PLAN                                                                  
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..1.47 rows=20 width=71) (actual time=0.063..0.072 rows=20 loops=1)
+   Buffers: shared hit=4
+   ->  Index Scan using idx_orders_created on orders  (cost=0.42..52231.05 rows=1000000 width=71) (actual time=0.061..0.067 rows=20 loops=1)
+         Buffers: shared hit=4
+ Planning Time: 0.104 ms
+ Execution Time: 0.101 ms
+(6 rows)
+
+=== Q2 : 20 derniers paiements en échec
+                                                                    QUERY PLAN                                                                    
+--------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..8.05 rows=20 width=71) (actual time=0.049..0.061 rows=20 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan using idx_orders_status_created on orders  (cost=0.42..37759.76 rows=99000 width=71) (actual time=0.048..0.057 rows=20 loops=1)
+         Index Cond: (status = 'paiement_echec'::text)
+         Buffers: shared hit=6
+ Planning Time: 0.139 ms
+ Execution Time: 0.118 ms
+(7 rows)
+
+=== Q3 : commandes d'un client
+                                                                  QUERY PLAN                                                                   
+-----------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..81.58 rows=20 width=71) (actual time=0.045..0.080 rows=20 loops=1)
+   Buffers: shared hit=23
+   ->  Index Scan using idx_orders_customer_created on orders  (cost=0.42..402.16 rows=99 width=71) (actual time=0.044..0.076 rows=20 loops=1)
+         Index Cond: (customer_id = 4242)
+         Buffers: shared hit=23
+ Planning Time: 0.112 ms
+ Execution Time: 0.115 ms
+(7 rows)
+
+=== Q4 : dernières lignes d'un produit
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.43..58.56 rows=20 width=20) (actual time=0.055..0.082 rows=20 loops=1)
+   Buffers: shared hit=16
+   ->  Index Scan Backward using idx_order_items_product on order_items  (cost=0.43..28879.47 rows=9936 width=20) (actual time=0.054..0.077 rows=20 loops=1)
+         Index Cond: (product_id = 57)
+         Buffers: shared hit=16
+ Planning Time: 0.098 ms
+ Execution Time: 0.118 ms
+(7 rows)
+
+=== Q5 : ventes d'un mois
+                                                                                                     QUERY PLAN                                                                                                     
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=18251.02..19900.04 rows=74061 width=24) (actual time=56.926..57.271 rows=30 loops=1)
+   Group Key: date_trunc('day'::text, created_at)
+   Batches: 1  Memory Usage: 3097kB
+   Buffers: shared hit=1160
+   ->  Bitmap Heap Scan on orders  (cost=2397.12..13321.34 rows=74061 width=12) (actual time=10.590..41.578 rows=69003 loops=1)
+         Recheck Cond: ((status = ANY ('{payee,livree}'::text[])) AND (created_at >= '2026-11-01 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-01 00:00:00+00'::timestamp with time zone))
+         Heap Blocks: exact=815
+         Buffers: shared hit=1160
+         ->  Bitmap Index Scan on idx_orders_status_created  (cost=0.00..2378.60 rows=74061 width=0) (actual time=10.414..10.415 rows=69003 loops=1)
+               Index Cond: ((status = ANY ('{payee,livree}'::text[])) AND (created_at >= '2026-11-01 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-01 00:00:00+00'::timestamp with time zone))
+               Buffers: shared hit=345
+ Planning Time: 0.192 ms
+ Execution Time: 60.754 ms
+(13 rows)
+
+=== Q6 : une commande par son numéro
+                                                     QUERY PLAN                                                      
+---------------------------------------------------------------------------------------------------------------------
+ Index Scan using orders_pkey on orders  (cost=0.42..8.44 rows=1 width=71) (actual time=0.031..0.033 rows=1 loops=1)
+   Index Cond: (id = 500000)
+   Buffers: shared hit=4
+ Planning Time: 0.097 ms
+ Execution Time: 0.058 ms
+(5 rows)
+
