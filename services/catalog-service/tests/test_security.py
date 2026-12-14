@@ -10,7 +10,7 @@ from app.services import catalog_service
 
 SECRET = "cle-de-test-suffisamment-longue-pour-hs256"
 API_KEY = "cle-api-de-test"
-ROLES = ["admin", "catalog_manager", "analyst", "logistics", "service_account"]
+ROLES = ["admin", "catalog_manager", "analyst", "logistics", "service_account", "customer"]
 
 
 @pytest.fixture(autouse=True)
@@ -43,7 +43,7 @@ def code(client, query, headers):
     return errors[0]["extensions"]["code"] if errors else None
 
 
-def test_lecture_ouverte_aux_cinq_roles(client):
+def test_lecture_ouverte_aux_six_roles(client):
     for role in ROLES:
         assert code(client, READ, bearer(role)) is None
 

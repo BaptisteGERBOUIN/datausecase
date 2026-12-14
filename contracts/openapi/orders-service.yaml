@@ -26,10 +26,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/Health"
 
+  /v1/shop/events:
+    post:
+      summary: Signaler une visite ou un ajout au panier (publié dans clickstream)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShopEvent"
+      responses:
+        "202":
+          description: Événement accepté
+        "422":
+          $ref: "#/components/responses/Error"
+
   /v1/orders:
     get:
       summary: Lister les commandes récentes
-      description: "Rôles autorisés : admin, analyst, logistics, service_account (jeton, ou clé X-API-Key du catalogue)."
+      description: "Rôles autorisés : admin, analyst, logistics, service_account (jeton, ou clé X-API-Key du catalogue), customer (ses commandes seulement)."
       parameters:
         - name: status
           in: query
@@ -73,8 +89,16 @@ paths:
         Si une étape échoue après la réservation, le stock est rendu.
         Une commande refusée ou annulée est enregistrée : la réponse est 201 et le statut dit ce qui s'est passé.
         Idempotent : le même en-tête Idempotency-Key renvoie la même commande (200).
-        Rôles autorisés : admin, service_account.
+        Rôles autorisés : admin, service_account, customer.
+        Pour un customer, le client est déduit du jeton : customer_id est inutile, et refusé (403) s'il désigne un autre.
       parameters:
+        - name: X-Session-Id
+          in: header
+          required: false
+          description: Session de navigation, pour ne pas signaler un panier abandonné.
+          schema:
+            type: string
+            pattern: '^s-\d{6,12}$'
         - name: Idempotency-Key
           in: header
           required: true
@@ -159,7 +183,7 @@ paths:
       summary: Lire une commande
       description: |
         Le nom des produits est demandé au catalogue. S'il est en panne, product_name vaut null.
-        Rôles autorisés : admin, analyst, logistics, service_account.
+        Rôles autorisés : admin, analyst, logistics, service_account, customer (404 sur la commande d'un autre).
       parameters:
         - name: order_id
           in: path
@@ -191,13 +215,38 @@ components:
       bearerFormat: JWT
 
   schemas:
+    ShopEvent:
+      type: object
+      required: [type, session_id]
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum: [page_view, add_to_cart]
+        session_id:
+          type: string
+          pattern: '^s-\d{6,12}$'
+        page:
+          type: string
+          enum: [home, product, cart]
+          nullable: true
+        product_id:
+          type: integer
+          minimum: 1
+          nullable: true
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+          nullable: true
+
     OrderStatus:
       type: string
       enum: [en_attente, payee, en_preparation, livree, paiement_echec, annulee, compensation_en_attente]
 
     OrderRequest:
       type: object
-      required: [customer_id, items]
+      required: [items]
       properties:
         customer_id:
           type: integer

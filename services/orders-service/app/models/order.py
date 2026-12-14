@@ -17,6 +17,7 @@ class Customer(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
     email: Mapped[str]
+    user_id: Mapped[int | None]
 
 
 class Order(Base):

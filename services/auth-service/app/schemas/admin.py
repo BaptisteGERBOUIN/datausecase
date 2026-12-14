@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-HumanRole = Literal["admin", "catalog_manager", "analyst", "logistics"]
+HumanRole = Literal["admin", "catalog_manager", "analyst", "logistics", "customer"]
 
 
 class UserCreate(BaseModel):

@@ -43,6 +43,7 @@ def require_role(*allowed: str):
             scheme, _, token = headers.get("authorization", "").partition(" ")
             caller = identify(token if scheme.lower() == "bearer" else None, headers.get("x-api-key"))
             authorize(caller, allowed, info.field_name)
+            info.context["caller"] = caller
             return True
 
     return RolePermission

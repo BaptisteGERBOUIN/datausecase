@@ -1,0 +1,25 @@
+"""
+Market - catalogue public, version 1. Point d'entrée : POST /v1/public/graphql
+Aucun jeton. Lecture seule : seuls les produits actifs sont visibles, aucune mutation.
+La gateway limite ce point d'entrée à 120 requêtes par minute et par adresse IP, et une requête à 5 alias.
+"""
+scalar JSON
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+type Product {
+  productId: Int!
+  name: String!
+  category: String!
+  priceCents: Int!
+  status: ProductStatus!
+  attributes: JSON!
+}
+
+type Query {
+  products(category: String = null): [Product!]!
+  product(productId: Int!): Product
+}

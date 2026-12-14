@@ -16,6 +16,7 @@ class User(Base):
     email: Mapped[str]
     password_hash: Mapped[str]
     is_active: Mapped[bool]
+    name: Mapped[str | None]
 
 
 class Role(Base):

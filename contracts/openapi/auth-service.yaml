@@ -61,6 +61,43 @@ paths:
         "422":
           $ref: "#/components/responses/Error"
 
+  /v1/auth/register:
+    post:
+      summary: Créer un compte client
+      description: "Sans jeton. Le rôle est toujours customer."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Compte créé, déjà connecté
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tokens"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+
+  /v1/auth/me:
+    get:
+      summary: Lire son propre compte
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Le compte du porteur du jeton
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "401":
+          $ref: "#/components/responses/Error"
+
   /v1/admin/users:
     post:
       summary: Créer un utilisateur
@@ -127,7 +164,40 @@ components:
   schemas:
     HumanRole:
       type: string
-      enum: [admin, catalog_manager, analyst, logistics]
+      enum: [admin, catalog_manager, analyst, logistics, customer]
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        email:
+          type: string
+          maxLength: 200
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+
+    Profile:
+      type: object
+      required: [id, email, roles]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+          nullable: true
+        roles:
+          type: array
+          items:
+            type: string
 
     UserCreate:
       type: object

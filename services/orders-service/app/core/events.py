@@ -33,7 +33,7 @@ def delivery_report(error, message) -> None:
         logger.warning("événement perdu sur %s : %s", message.topic(), error)
 
 
-def publish(topic: str, key: int | str, event_type: str, payload: dict) -> None:
+def publish(topic: str, key: int | str, event_type: str, payload: dict, source: str | None = None) -> None:
     producer = get_producer()
     if producer is None:
         return
@@ -41,7 +41,7 @@ def publish(topic: str, key: int | str, event_type: str, payload: dict) -> None:
         "event_id": str(uuid.uuid4()),
         "type": event_type,
         "occurred_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-        "payload": {**payload, "source": settings.service_name},
+        "payload": {**payload, "source": source or settings.service_name},
     }
     try:
         producer.produce(topic, key=str(key), value=json.dumps(event), on_delivery=delivery_report)

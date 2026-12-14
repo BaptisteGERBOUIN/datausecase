@@ -2,6 +2,7 @@ import base64
 import json
 import os
 import secrets
+import time
 import uuid
 
 import requests
@@ -9,6 +10,9 @@ import requests
 GATEWAY = os.environ.get("GATEWAY_URL", "http://localhost:8000")
 TIMEOUT = 10
 SESSIONS = {}
+CATALOG = {"at": 0.0, "products": []}
+CATALOG_TTL = 15
+PUBLIC_PRODUCTS = "{ products { productId name category priceCents attributes } }"
 
 
 class ApiError(Exception):
@@ -29,7 +33,7 @@ def send(method, path, **kwargs):
 
 def read(response):
     if response.status_code == 429:
-        raise ApiError("Trop de requêtes : la gateway limite à 100 par minute.")
+        raise ApiError("Trop de requêtes : la gateway limite le débit. Réessayez dans une minute.")
     try:
         body = response.json()
     except ValueError:
@@ -45,8 +49,7 @@ def roles_of(token):
     return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))).get("roles", [])
 
 
-def login(email, password):
-    tokens = read(send("POST", "/v1/auth/login", json={"email": email, "password": password}))
+def open_session(email, tokens):
     sid = secrets.token_urlsafe(32)
     SESSIONS[sid] = {
         "email": email,
@@ -55,6 +58,39 @@ def login(email, password):
         "roles": roles_of(tokens["access_token"]),
     }
     return sid
+
+
+def login(email, password):
+    return open_session(email, read(send("POST", "/v1/auth/login", json={"email": email, "password": password})))
+
+
+def register(name, email, password):
+    body = {"name": name, "email": email, "password": password}
+    return open_session(email, read(send("POST", "/v1/auth/register", json=body)))
+
+
+def public_catalog():
+    if time.monotonic() - CATALOG["at"] > CATALOG_TTL or not CATALOG["products"]:
+        body = read(send("POST", "/v1/public/graphql", json={"query": PUBLIC_PRODUCTS}))
+        if body.get("errors"):
+            raise ApiError(body["errors"][0]["message"])
+        CATALOG.update(at=time.monotonic(), products=body["data"]["products"])
+    return CATALOG["products"]
+
+
+def track(event):
+    try:
+        send("POST", "/v1/shop/events", json=event)
+    except ApiError:
+        pass
+
+
+def order_cart(sid, items, key, visitor):
+    return call(
+        sid, "POST", "/v1/orders",
+        headers={"Idempotency-Key": key, "X-Session-Id": visitor},
+        json={"items": items},
+    )
 
 
 def logout(sid):

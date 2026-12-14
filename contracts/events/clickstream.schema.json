@@ -24,7 +24,7 @@
         "session_id": {"type": "string"},
         "page": {"enum": ["home", "product", "cart"]},
         "product_id": {"type": ["integer", "null"]},
-        "source": {"enum": ["generator"]}
+        "source": {"enum": ["generator", "shop"]}
       }
     },
     "add_to_cart": {
@@ -35,7 +35,7 @@
         "session_id": {"type": "string"},
         "product_id": {"type": "integer", "minimum": 1},
         "quantity": {"type": "integer", "minimum": 1},
-        "source": {"enum": ["generator"]}
+        "source": {"enum": ["generator", "shop"]}
       }
     }
   }

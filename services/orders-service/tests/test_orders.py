@@ -59,8 +59,9 @@ def make_client(monkeypatch):
     def list_items(session, order_id):
         return world.items[order_id]
 
-    def list_recent(session, status, limit, product_id=None):
-        return list(world.orders.values())[::-1][:limit]
+    def list_recent(session, status, limit, product_id=None, customer_id=None):
+        found = [o for o in world.orders.values() if customer_id in (None, o.customer_id)]
+        return found[::-1][:limit]
 
     def list_to_recover(session, stale_before):
         return [o for o in world.orders.values() if o.status == "compensation_en_attente"]

@@ -12,8 +12,8 @@ def get(session: Session, user_id: int) -> User | None:
     return session.get(User, user_id)
 
 
-def create(session: Session, email: str, password_hash: str) -> User:
-    user = User(email=email, password_hash=password_hash, is_active=True)
+def create(session: Session, email: str, password_hash: str, name: str | None = None) -> User:
+    user = User(email=email, password_hash=password_hash, is_active=True, name=name)
     session.add(user)
     session.flush()
     return user

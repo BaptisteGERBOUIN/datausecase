@@ -16,6 +16,7 @@ logger = logging.getLogger("security")
 class Caller:
     id: str
     roles: list[str]
+    token: str | None = None
 
 
 bearer = HTTPBearer(auto_error=False)
@@ -38,7 +39,7 @@ def identify(token: str | None, api_key: str | None = None) -> Caller | None:
         return None
     if claims.get("type") != "access":
         return None
-    return Caller(claims["sub"], claims.get("roles", []))
+    return Caller(claims["sub"], claims.get("roles", []), token)
 
 
 def require_role(*allowed: str):

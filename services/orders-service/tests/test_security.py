@@ -11,7 +11,7 @@ from app.core.database import get_session
 
 SECRET = "cle-de-test-suffisamment-longue-pour-hs256"
 API_KEY = "cle-api-de-test"
-ROLES = ["admin", "catalog_manager", "analyst", "logistics", "service_account"]
+ROLES = ["admin", "catalog_manager", "analyst", "logistics", "service_account", "customer"]
 
 
 @pytest.fixture(autouse=True)
@@ -25,9 +25,9 @@ def bearer(role, minutes=15, token_type="access"):
     return {"Authorization": "Bearer " + jwt.encode(claims, SECRET, algorithm="HS256")}
 
 MATRIX = [
-    ("GET", "/v1/orders", ["admin", "analyst", "logistics", "service_account"]),
-    ("GET", "/v1/orders/1", ["admin", "analyst", "logistics", "service_account"]),
-    ("POST", "/v1/orders", ["admin", "service_account"]),
+    ("GET", "/v1/orders", ["admin", "analyst", "logistics", "service_account", "customer"]),
+    ("GET", "/v1/orders/1", ["admin", "analyst", "logistics", "service_account", "customer"]),
+    ("POST", "/v1/orders", ["admin", "service_account", "customer"]),
     ("PATCH", "/v1/orders/1/status", ["admin", "logistics"]),
 ]
 

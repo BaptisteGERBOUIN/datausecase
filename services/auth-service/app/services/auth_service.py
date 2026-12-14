@@ -2,13 +2,14 @@ import logging
 from datetime import timedelta
 
 import jwt
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.exceptions import InvalidCredentialsError, InvalidTokenError
+from app.exceptions import InvalidCredentialsError, InvalidTokenError, UserAlreadyExistsError
 from app.models.user import User
 from app.repositories import user_repository
-from app.schemas.auth import Tokens
+from app.schemas.auth import Profile, RegisterRequest, Tokens
 from app.security import passwords, tokens
 
 logger = logging.getLogger("auth")
@@ -24,6 +25,29 @@ def login(session: Session, email: str, password: str) -> Tokens:
         raise InvalidCredentialsError("Email ou mot de passe incorrect")
     logger.info("connexion de l'utilisateur %s", user.id)
     return issue_tokens(session, user)
+
+
+def register(session: Session, request: RegisterRequest) -> Tokens:
+    email = request.email.strip().lower()
+    if user_repository.find_by_email(session, email):
+        raise UserAlreadyExistsError("Un compte existe déjà avec cet email")
+    try:
+        user = user_repository.create(session, email, passwords.hash_password(request.password), request.name.strip())
+        user_repository.add_role(session, user.id, "customer")
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise UserAlreadyExistsError("Un compte existe déjà avec cet email")
+    logger.info("compte client créé : utilisateur %s", user.id)
+    return issue_tokens(session, user)
+
+
+def profile(session: Session, user_id: int) -> Profile:
+    user = user_repository.get(session, user_id)
+    if user is None or not user.is_active:
+        raise InvalidTokenError("Ce compte n'est plus actif")
+    roles = user_repository.list_roles(session, user.id)
+    return Profile(id=user.id, email=user.email, name=user.name, roles=roles)
 
 
 def refresh(session: Session, refresh_token: str) -> Tokens:

@@ -60,6 +60,7 @@ def test_session_expiree_si_le_renouvellement_echoue(monkeypatch):
     ("catalog_manager", ["overview", "catalog", "health"]),
     ("analyst", ["overview", "orders", "catalog", "logistics", "health"]),
     ("logistics", ["overview", "orders", "catalog", "logistics", "health"]),
+    ("customer", ["shop", "mine"]),
 ])
 def test_chaque_role_ne_voit_que_ses_onglets(role, expected):
     sid = open_session([role])
@@ -89,3 +90,32 @@ def test_les_ecrans_se_construisent_meme_quand_une_source_manque():
                "stock": None, "alerts": []}
     assert len(views.overview(summary)) == 3
     assert len(views.logistics({"warehouses": None, "lake": None, "alerts": []})) == 3
+
+
+def test_un_client_n_ouvre_aucun_ecran_interne():
+    sid = open_session(["customer"])
+    for tab in ("overview", "orders", "catalog", "logistics", "health", "access"):
+        assert app.render_page(tab, sid).children == "Accès refusé."
+
+
+def test_commander_demande_une_connexion(monkeypatch):
+    calls = []
+    monkeypatch.setattr(api, "order_cart", lambda *args: calls.append(args))
+    cart = {"key": "k", "items": {"1": {"name": "Casque", "price": 100, "quantity": 2}}}
+    message, kept = app.order_cart(1, cart, "s-123456789", None)
+    assert "Connectez-vous" in message.children
+    assert not calls
+
+
+def test_le_panier_est_vide_apres_un_paiement(monkeypatch):
+    sent = []
+
+    def order_cart(sid, items, key, visitor):
+        sent.append((items, key, visitor))
+        return {"reference": "CMD-000001", "status": "payee"}
+
+    monkeypatch.setattr(api, "order_cart", order_cart)
+    cart = {"key": "k", "items": {"1": {"name": "Casque", "price": 100, "quantity": 2}}}
+    message, kept = app.order_cart(1, cart, "s-123456789", open_session(["customer"]))
+    assert sent == [([{"product_id": 1, "quantity": 2}], "k", "s-123456789")]
+    assert kept["items"] == {}

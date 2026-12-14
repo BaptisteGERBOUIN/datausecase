@@ -10,6 +10,17 @@ def get_customer(session: Session, customer_id: int) -> Customer | None:
     return session.get(Customer, customer_id)
 
 
+def find_customer_by_user(session: Session, user_id: int) -> Customer | None:
+    return session.scalar(select(Customer).where(Customer.user_id == user_id))
+
+
+def create_customer(session: Session, user_id: int, name: str, email: str) -> Customer:
+    customer = Customer(user_id=user_id, name=name, email=email)
+    session.add(customer)
+    session.flush()
+    return customer
+
+
 def get(session: Session, order_id: int) -> Order | None:
     return session.get(Order, order_id)
 
@@ -18,8 +29,12 @@ def find_by_key(session: Session, key: str) -> Order | None:
     return session.scalar(select(Order).where(Order.idempotency_key == key))
 
 
-def list_recent(session: Session, status: str | None, limit: int, product_id: int | None = None) -> list[Order]:
+def list_recent(
+    session: Session, status: str | None, limit: int, product_id: int | None = None, customer_id: int | None = None
+) -> list[Order]:
     query = select(Order).order_by(Order.created_at.desc(), Order.id.desc()).limit(limit)
+    if customer_id:
+        query = query.where(Order.customer_id == customer_id)
     if status:
         query = query.where(Order.status == status)
     if product_id:

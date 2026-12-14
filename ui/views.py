@@ -134,6 +134,55 @@ def overview(data):
     ]
 
 
+def product_cards(products):
+    if not products:
+        return html.P("Aucun produit", className="mut-text")
+    return html.Div(
+        [
+            card(
+                product["name"],
+                html.P(product["category"], className="mut-text"),
+                html.Div(money(product["priceCents"]), className="value"),
+                html.P(attributes_text(product["attributes"]), className="mut-text"),
+                html.Button("Ajouter au panier", id={"type": "add", "product": product["productId"]}, n_clicks=0),
+            )
+            for product in products
+        ],
+        className="grid three",
+    )
+
+
+def cart_lines(cart):
+    items = (cart or {}).get("items") or {}
+    if not items:
+        return html.P("Votre panier est vide.", className="mut-text")
+    total = sum(line["price"] * line["quantity"] for line in items.values())
+    return [
+        table(
+            ["Produit", "Qté", "Montant"],
+            [[line["name"], line["quantity"], money(line["price"] * line["quantity"])] for line in items.values()],
+        ),
+        html.Div(f"Total : {money(total)}", className="value"),
+    ]
+
+
+def my_orders(orders, names):
+    rows = [
+        [
+            order["reference"],
+            when(order["created_at"]),
+            ", ".join(
+                f"{line['quantity']} × {names.get(line['product_id'], 'Produit ' + str(line['product_id']))}"
+                for line in order["items"]
+            ),
+            money(order["total_cents"]),
+            badge(*ORDER_STATUS[order["status"]]),
+        ]
+        for order in orders
+    ]
+    return table(["Référence", "Date", "Articles", "Montant", "Statut"], rows, "Vous n'avez pas encore commandé.")
+
+
 def order_table(orders):
     rows = [
         [

@@ -18,7 +18,7 @@ class OrderRequestLine(BaseModel):
 
 
 class OrderRequest(BaseModel):
-    customer_id: int = Field(ge=1)
+    customer_id: int | None = Field(default=None, ge=1)
     items: list[OrderRequestLine] = Field(min_length=1)
 
     @field_validator("items")

@@ -28,6 +28,16 @@ services:
         paths:
           - /v1/auth
         strip_path: false
+      - name: auth-register
+        paths:
+          - /v1/auth/register
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 10
+              policy: local
+              limit_by: ip
       - name: auth-admin
         paths:
           - /v1/admin
@@ -52,6 +62,20 @@ services:
               key_claim_name: iss
               claims_to_verify:
                 - exp
+
+  - name: orders-shop
+    url: http://orders-service:8001
+    routes:
+      - name: shop-events
+        paths:
+          - /v1/shop
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 120
+              policy: local
+              limit_by: ip
 
   - name: stock-service
     url: http://stock-service:8002
@@ -96,6 +120,20 @@ services:
               key_claim_name: iss
               claims_to_verify:
                 - exp
+
+  - name: catalog-public
+    url: http://catalog-service:8004
+    routes:
+      - name: catalog-public-graphql
+        paths:
+          - /v1/public/graphql
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 120
+              policy: local
+              limit_by: ip
 
   - name: dashboard-api
     url: http://dashboard-api:8006

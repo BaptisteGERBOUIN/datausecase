@@ -205,6 +205,7 @@ services:
       ORDERS_API_KEY: ${ORDERS_API_KEY:?définir ORDERS_API_KEY dans .env}
       DATABASE_URL: postgresql+psycopg://orders_svc:${ORDERS_SVC_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:?définir JWT_SECRET dans .env}
+      AUTH_URL: http://auth-service:8005
       CATALOG_URL: http://catalog-service:8004
       STOCK_URL: http://stock-service:8002
       PAYMENT_URL: http://payment-service:8003

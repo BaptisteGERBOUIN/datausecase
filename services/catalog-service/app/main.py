@@ -17,3 +17,4 @@ def health() -> dict:
 
 
 app.include_router(graphql.router, prefix="/v1/graphql")
+app.include_router(graphql.public_router, prefix="/v1/public/graphql")

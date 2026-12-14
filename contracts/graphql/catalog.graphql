@@ -2,7 +2,8 @@
 Market - service Catalogue, version 1. Point d'entrée : POST /v1/graphql
 En-tête attendu : Authorization: Bearer <jeton>.
 Compte technique : en-tête X-API-Key (rôle service_account).
-Lecture : admin, catalog_manager, analyst, logistics, service_account.
+Lecture : admin, catalog_manager, analyst, logistics, service_account, customer.
+Un customer ne voit que les produits actifs. La lecture sans jeton passe par catalog-public.graphql.
 Mutations : admin, catalog_manager.
 Erreurs : errors[].extensions.code vaut UNAUTHENTICATED, FORBIDDEN, PRODUCT_NOT_FOUND ou VALIDATION_ERROR.
 """

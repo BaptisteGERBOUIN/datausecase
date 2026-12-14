@@ -15,7 +15,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-
 h1 { font-size: 22px; margin: 0 0 16px; }
 h3 { font-size: 14px; margin: 0 0 12px; }
 .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
-aside { background: var(--side); color: #fff; padding: 20px 14px; display: flex; flex-direction: column; gap: 16px; }
+aside { background: var(--side); color: #fff; padding: 20px 14px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; height: 100vh; }
 aside h2 { margin: 0; font-size: 18px; }
 .nav label { display: flex; padding: 9px 10px; border-radius: 6px; cursor: pointer; }
 .nav label:hover { background: #ffffff14; }
@@ -55,10 +55,12 @@ button.danger { background: var(--bad); border-color: var(--bad); }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 14px 0 0; }
 dt { color: var(--mut); }
 dd { margin: 0; font-variant-numeric: tabular-nums; }
-.center { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-.login { width: 340px; display: flex; flex-direction: column; gap: 12px; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.storefront { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.storefront > div:first-child > .field { max-width: 280px; margin-bottom: 16px; }
 @media (max-width: 800px) {
   .shell { grid-template-columns: 1fr; }
+  aside { position: static; height: auto; }
   .who { margin-top: 0; }
-  .grid.two { grid-template-columns: 1fr; }
+  .grid.two, .storefront { grid-template-columns: 1fr; }
 }

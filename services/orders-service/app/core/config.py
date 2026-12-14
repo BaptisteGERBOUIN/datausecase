@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     orders_api_key: str = ""
     catalog_api_key: str = ""
+    auth_url: str = "http://localhost:8005"
     catalog_url: str = "http://localhost:8004"
     stock_url: str = "http://localhost:8002"
     payment_url: str = "http://localhost:8003"

@@ -18,7 +18,7 @@ PASSWORD = "un-mot-de-passe-de-test"
 def users(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", "cle-de-test-suffisamment-longue-pour-hs256")
     user = SimpleNamespace(
-        id=3, email="lea@market.example", password_hash=passwords.hash_password(PASSWORD), is_active=True)
+        id=3, email="lea@market.example", password_hash=passwords.hash_password(PASSWORD), is_active=True, name="Léa")
 
     def find_by_email(session, email):
         return user if email == user.email else None

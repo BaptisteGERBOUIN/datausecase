@@ -1,13 +1,16 @@
 import json
+import secrets
+import uuid
 
-from dash import Dash, Input, Output, State, ctx, dcc, html, no_update
+from dash import ALL, Dash, Input, Output, State, ctx, dcc, html, no_update
 
 import api
 import views
 
 CATEGORIES = ["casque", "enceinte", "souris", "chargeur", "cable"]
-ROLES = ["admin", "catalog_manager", "analyst", "logistics"]
-EVERYONE = tuple(ROLES)
+STAFF = ("admin", "catalog_manager", "analyst", "logistics")
+ROLES = [*STAFF, "customer"]
+EVERYONE = STAFF
 TABS = {
     "overview": ("Vue d'ensemble", EVERYONE),
     "orders": ("Commandes", ("admin", "analyst", "logistics")),
@@ -15,12 +18,15 @@ TABS = {
     "logistics": ("Logistique", ("admin", "analyst", "logistics")),
     "health": ("Observabilité", EVERYONE),
     "access": ("Accès et rôles", ("admin",)),
+    "shop": ("Boutique", ("customer",)),
+    "mine": ("Mes commandes", ("customer",)),
 }
 RIGHTS = [
-    ("Lire les commandes", ("admin", "analyst", "logistics")),
-    ("Créer une commande", ("admin",)),
+    ("Lire toutes les commandes", ("admin", "analyst", "logistics")),
+    ("Lire ses propres commandes", ("admin", "analyst", "logistics", "customer")),
+    ("Créer une commande", ("admin", "customer")),
     ("Préparer et livrer", ("admin", "logistics")),
-    ("Lire le catalogue", EVERYONE),
+    ("Lire le catalogue", tuple(ROLES)),
     ("Modifier le catalogue", ("admin", "catalog_manager")),
     ("Lire les entrepôts", ("admin", "analyst", "logistics")),
     ("Modifier le stock", ("admin", "logistics")),
@@ -32,7 +38,22 @@ REFRESH_MS = 10_000
 
 app = Dash(__name__, title="Market", suppress_callback_exceptions=True, update_title=None)
 server = app.server
-app.layout = html.Div([dcc.Store(id="sid", storage_type="session"), html.Div(id="root")])
+
+
+def empty_cart():
+    return {"key": str(uuid.uuid4()), "items": {}}
+
+
+def layout():
+    return html.Div([
+        dcc.Store(id="sid", storage_type="session"),
+        dcc.Store(id="visitor", storage_type="session", data=f"s-{secrets.randbelow(10**9):09d}"),
+        dcc.Store(id="cart", storage_type="session", data=empty_cart()),
+        html.Div(id="root"),
+    ])
+
+
+app.layout = layout
 
 
 def allowed(sid, roles):
@@ -45,20 +66,63 @@ def field(label, component):
     return wrapper([html.Span(label), component], className="field")
 
 
-def login_page():
-    return html.Div(
+def login_card():
+    return views.card(
+        "Se connecter",
         html.Div(
             [
-                html.H1("Market"),
                 field("Email", dcc.Input(id="email", type="email", autoComplete="username")),
                 field("Mot de passe", dcc.Input(id="password", type="password", autoComplete="current-password", n_submit=0)),
                 html.Button("Se connecter", id="login", n_clicks=0),
                 html.Div(id="login-error"),
             ],
-            className="card login",
+            className="stack",
         ),
-        className="center",
     )
+
+
+def register_card():
+    return views.card(
+        "Créer un compte client",
+        html.Div(
+            [
+                field("Nom", dcc.Input(id="register-name", type="text", autoComplete="name")),
+                field("Adresse email", dcc.Input(id="register-email", type="email", autoComplete="email")),
+                field("Choisir un mot de passe", dcc.Input(id="register-password", type="password", autoComplete="new-password")),
+                html.Button("Créer mon compte", id="register", n_clicks=0),
+                html.Div(id="register-error"),
+            ],
+            className="stack",
+        ),
+    )
+
+
+def storefront(*side):
+    cart = views.card(
+        "Panier",
+        html.Div(id="cart-content"),
+        html.Div(
+            [
+                html.Button("Commander", id="cart-order", n_clicks=0),
+                html.Button("Vider", id="cart-clear", n_clicks=0, className="ghost"),
+            ],
+            className="form",
+        ),
+    )
+    return html.Div(
+        [
+            html.Div([
+                field("Catégorie", dcc.Dropdown(id="shop-category", options=CATEGORIES, placeholder="Toutes")),
+                html.Div(id="shop-products"),
+            ]),
+            html.Div([html.Div(id="shop-message"), cart, *side]),
+        ],
+        className="storefront",
+    )
+
+
+def public_page():
+    return html.Main([html.H1("Market"), storefront(login_card(), register_card())])
 
 
 def shell(current):
@@ -68,7 +132,7 @@ def shell(current):
             html.Aside(
                 [
                     html.H2("Market"),
-                    dcc.RadioItems(id="tab", options=tabs, value="overview", className="nav"),
+                    dcc.RadioItems(id="tab", options=tabs, value=tabs[0]["value"] if tabs else None, className="nav"),
                     html.Div([html.Div(current["email"]), html.Div(", ".join(current["roles"]), className="role")], className="who"),
                     html.Button("Se déconnecter", id="logout", n_clicks=0, className="ghost"),
                 ]
@@ -204,7 +268,7 @@ def access_page():
 @app.callback(Output("root", "children"), Input("sid", "data"))
 def render_root(sid):
     current = api.session(sid)
-    return shell(current) if current else login_page()
+    return shell(current) if current else public_page()
 
 
 @app.callback(
@@ -250,6 +314,8 @@ def render_page(tab, sid):
         return catalog_page(sid)
     if tab == "access":
         return access_page()
+    if tab == "shop":
+        return [html.H1("Boutique"), storefront()]
     return [html.H1(TABS[tab][0]), *live(tab)]
 
 
@@ -480,6 +546,111 @@ def add_role(clicks, user_id, role, sid):
     except api.ApiError as error:
         return views.message(str(error), "bad")
     return views.message(f"Rôle {role} ajouté à l'utilisateur {user_id}")
+
+
+@app.callback(Output("cart", "data", allow_duplicate=True), Input("logout", "n_clicks"), prevent_initial_call=True)
+def forget_cart(clicks):
+    return empty_cart() if clicks else no_update
+
+
+@app.callback(
+    Output("sid", "data", allow_duplicate=True),
+    Output("register-error", "children"),
+    Input("register", "n_clicks"),
+    State("register-name", "value"),
+    State("register-email", "value"),
+    State("register-password", "value"),
+    prevent_initial_call=True,
+)
+def do_register(clicks, name, email, password):
+    if not clicks:
+        return no_update, no_update
+    if not (name and email and password):
+        return no_update, views.message("Renseignez le nom, l'email et le mot de passe.", "bad")
+    if len(password) < 8:
+        return no_update, views.message("Le mot de passe doit faire au moins 8 caractères.", "bad")
+    try:
+        return api.register(name, email, password), None
+    except api.ApiError as error:
+        return no_update, views.message(str(error), "bad")
+
+
+@app.callback(Output("shop-products", "children"), Input("shop-category", "value"), State("visitor", "data"))
+def show_shop(category, visitor):
+    try:
+        products = api.public_catalog()
+    except api.ApiError as error:
+        return views.message(str(error), "bad")
+    api.track({"type": "page_view", "session_id": visitor, "page": "home"})
+    return views.product_cards([p for p in products if not category or p["category"] == category])
+
+
+@app.callback(Output("cart-content", "children"), Input("cart", "data"))
+def show_cart(cart):
+    return views.cart_lines(cart)
+
+
+@app.callback(
+    Output("cart", "data"),
+    Input({"type": "add", "product": ALL}, "n_clicks"),
+    State("cart", "data"),
+    State("visitor", "data"),
+    prevent_initial_call=True,
+)
+def add_to_cart(clicks, cart, visitor):
+    if not ctx.triggered or not ctx.triggered[0]["value"]:
+        return no_update
+    product_id = ctx.triggered_id["product"]
+    product = next((p for p in api.public_catalog() if p["productId"] == product_id), None)
+    if product is None:
+        return no_update
+    items = dict((cart or {}).get("items") or {})
+    quantity = items.get(str(product_id), {}).get("quantity", 0) + 1
+    items[str(product_id)] = {"name": product["name"], "price": product["priceCents"], "quantity": quantity}
+    api.track({"type": "add_to_cart", "session_id": visitor, "product_id": product_id, "quantity": 1})
+    return {"key": str(uuid.uuid4()), "items": items}
+
+
+@app.callback(Output("cart", "data", allow_duplicate=True), Input("cart-clear", "n_clicks"), prevent_initial_call=True)
+def clear_cart(clicks):
+    return empty_cart() if clicks else no_update
+
+
+@app.callback(
+    Output("shop-message", "children"),
+    Output("cart", "data", allow_duplicate=True),
+    Input("cart-order", "n_clicks"),
+    State("cart", "data"),
+    State("visitor", "data"),
+    State("sid", "data"),
+    prevent_initial_call=True,
+)
+def order_cart(clicks, cart, visitor, sid):
+    if not clicks:
+        return no_update, no_update
+    if not (cart or {}).get("items"):
+        return views.message("Votre panier est vide.", "bad"), no_update
+    if not api.session(sid):
+        return views.message("Connectez-vous ou créez un compte pour commander.", "warn"), no_update
+    items = [{"product_id": int(key), "quantity": line["quantity"]} for key, line in cart["items"].items()]
+    try:
+        order = api.order_cart(sid, items, cart["key"], visitor)
+    except api.ApiError as error:
+        return views.message(str(error), "bad"), no_update
+    label, tone = views.ORDER_STATUS[order["status"]]
+    reason = f" ({order['failure_reason']})" if order.get("failure_reason") else ""
+    kept = empty_cart() if order["status"] == "payee" else {**cart, "key": str(uuid.uuid4())}
+    return views.message(f"{order['reference']} : {label}{reason}", tone), kept
+
+
+@app.callback(Output("mine-content", "children"), Input("tick-mine", "n_intervals"), State("sid", "data"))
+def refresh_mine(tick, sid):
+    try:
+        orders = api.call(sid, "GET", "/v1/orders?limit=50")
+        names = {p["productId"]: p["name"] for p in api.public_catalog()}
+    except api.ApiError as error:
+        return views.message(str(error), "bad")
+    return views.my_orders(orders, names)
 
 
 if __name__ == "__main__":

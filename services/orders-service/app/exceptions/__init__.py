@@ -24,6 +24,11 @@ class CustomerNotFoundError(AppError):
     code = "CUSTOMER_NOT_FOUND"
 
 
+class CustomerRequiredError(AppError):
+    status_code = 422
+    code = "CUSTOMER_REQUIRED"
+
+
 class ProductNotFoundError(AppError):
     status_code = 404
     code = "PRODUCT_NOT_FOUND"
