@@ -20,6 +20,29 @@ plugins:
 #ici on a choisi de limiter le nombre de requetes par minute par ip, on peut aussi limiter par consumer, par credential ou par service
 #mais on a choisi ip car tous les jetons ont le meme iss, (market-auth). Pour Kong limiter par consumer, il faudrait que chaque utilisateur ait un iss different, ce qui n'est pas le cas ici. Car le consommateur est celui qui détient la clé de signature du jeton. Dpnc si on faisait par consumer il y aurait une limite de 100 requetes par minute pour tous le monde. Limiter par ip est plus logique car chaque utilisateur a une ip différente.
 
+upstreams:
+  - name: orders-upstream
+    healthchecks:
+      active:
+        type: http
+        http_path: /health
+        timeout: 1
+        healthy:
+          interval: 2
+          successes: 1
+        unhealthy:
+          interval: 2
+          http_failures: 2
+          tcp_failures: 2
+          timeouts: 2
+      passive:
+        unhealthy:
+          tcp_failures: 1
+          timeouts: 2
+    targets:
+      - target: orders-service:8001
+      - target: orders-service-2:8001
+
 services:
   - name: auth-service
     url: http://auth-service:8005
@@ -50,7 +73,8 @@ services:
                 - exp
 
   - name: orders-service
-    url: http://orders-service:8001
+    url: http://orders-upstream
+    connect_timeout: 1000
     routes:
       - name: orders
         paths:
@@ -64,7 +88,8 @@ services:
                 - exp
 
   - name: orders-shop
-    url: http://orders-service:8001
+    url: http://orders-upstream
+    connect_timeout: 1000
     routes:
       - name: shop-events
         paths:
@@ -143,6 +168,11 @@ services:
           - /v1/dashboard
         strip_path: false
         plugins:
+          - name: rate-limiting
+            config:
+              minute: 300
+              policy: local
+              limit_by: ip
           - name: jwt
             config:
               key_claim_name: iss

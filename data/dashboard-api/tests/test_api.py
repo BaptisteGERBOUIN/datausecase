@@ -80,7 +80,7 @@ def sample(value, **labels):
 
 def test_sante_ok_degrade_et_panne(client, monkeypatch):
     def prometheus(expression):
-        if expression == "up":
+        if expression == "sum by (service) (up)":
             names = ["kong", "orders-service", "catalog-service", "stock-service", "auth-service", "kafka", "spark-streaming"]
             return [sample(1, service=name) for name in names] + [sample(0, service="payment-service")]
         if expression.startswith("sum by (service) (rate(http_requests_total[") :
@@ -117,7 +117,7 @@ def test_le_contrat_et_le_service_ont_les_memes_chemins():
 
 def test_un_broker_kafka_manquant_degrade_le_pipeline(client, monkeypatch):
     def prometheus(expression):
-        if expression == "up":
+        if expression == "sum by (service) (up)":
             return [sample(1, service="kafka"), sample(1, service="spark-streaming")]
         if expression == "kafka_brokers":
             return [sample(2)]
@@ -127,3 +127,17 @@ def test_un_broker_kafka_manquant_degrade_le_pipeline(client, monkeypatch):
     body = client.get("/v1/dashboard/health", headers=bearer("admin")).json()
     pipeline = next(item for item in body if item["name"] == "Pipeline Kafka")
     assert (pipeline["status"], pipeline["detail"]) == ("degrade", "2 brokers sur 3")
+
+
+def test_un_exemplaire_en_moins_degrade_sans_panne(client, monkeypatch):
+    def prometheus(expression):
+        if expression == "sum by (service) (up)":
+            return [sample(1, service="orders-service")]
+        if expression == "count by (service) (up)":
+            return [sample(2, service="orders-service")]
+        return []
+
+    monkeypatch.setattr(upstream, "prometheus", prometheus)
+    body = client.get("/v1/dashboard/health", headers=bearer("admin")).json()
+    orders = next(item for item in body if item["name"] == "Commandes")
+    assert (orders["status"], orders["detail"]) == ("degrade", "1 exemplaire sur 2")

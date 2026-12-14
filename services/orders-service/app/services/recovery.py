@@ -2,9 +2,10 @@ import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.database import new_session
+from app.core.database import get_engine, new_session
 from app.repositories import order_repository
 from app.services import saga
 
@@ -12,6 +13,7 @@ logger = logging.getLogger("recovery")
 
 INTERVAL_SECONDS = 30
 STALE_AFTER = timedelta(seconds=60)
+LOCK = {"id": 8001}
 
 
 def recover(session: Session) -> int:
@@ -25,8 +27,14 @@ def recover(session: Session) -> int:
 
 
 def recover_once() -> None:
-    with new_session() as session:
-        recover(session)
+    with get_engine().connect() as lock:
+        if not lock.scalar(text("SELECT pg_try_advisory_lock(:id)"), LOCK):
+            return
+        try:
+            with new_session() as session:
+                recover(session)
+        finally:
+            lock.execute(text("SELECT pg_advisory_unlock(:id)"), LOCK)
 
 
 async def recovery_loop() -> None:

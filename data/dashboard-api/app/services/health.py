@@ -19,7 +19,8 @@ SERVICES = [
 ]
 
 QUERIES = {
-    "up": "up",
+    "up": "sum by (service) (up)",
+    "instances": "count by (service) (up)",
     "rps": "sum by (service) (rate(http_requests_total[1m]))",
     "errors": 'sum by (service) (rate(http_requests_total{status=~"5.."}[1m]))',
     "p95": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[1m])))",
@@ -86,11 +87,14 @@ def platform() -> list[dict]:
             single(data["gateway_rps"]), single(data["gateway_errors"]),
         )
     ]
-    result += [
-        component(name, up.get(service) == 1, data["p95"].get(service) and data["p95"][service] * 1000,
-                  data["rps"].get(service), data["errors"].get(service))
-        for name, service in SERVICES
-    ]
+    for name, service in SERVICES:
+        alive = up.get(service) or 0
+        total = data.get("instances", {}).get(service) or 1
+        missing = f"{alive:.0f} exemplaire sur {total:.0f}" if 0 < alive < total else ""
+        p95 = data["p95"].get(service) and data["p95"][service] * 1000
+        result.append(
+            component(name, alive >= 1, p95, data["rps"].get(service), data["errors"].get(service), missing)
+        )
     lag = single(data["lag"])
     pipeline_up = up.get("kafka") == 1 and up.get("spark-streaming") == 1
     brokers = single(data["brokers"])

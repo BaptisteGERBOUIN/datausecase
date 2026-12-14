@@ -8,7 +8,7 @@ rule_files:
 scrape_configs:
   - job_name: services
     static_configs:
-      - targets: ["orders-service:8001"]
+      - targets: ["orders-service:8001", "orders-service-2:8001"]
         labels:
           service: orders-service
       - targets: ["stock-service:8002"]

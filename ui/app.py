@@ -35,6 +35,8 @@ RIGHTS = [
 ]
 PRODUCTS = "query($category: String) { products(category: $category, includeInactive: true) { productId name category priceCents status attributes } }"
 REFRESH_MS = 10_000
+LIVE_MS = 1_000
+LIVE_TABS = ("overview", "logistics")
 
 app = Dash(__name__, title="Market", suppress_callback_exceptions=True, update_title=None)
 server = app.server
@@ -144,7 +146,7 @@ def shell(current):
 
 
 def live(name):
-    return [dcc.Loading(html.Div(id=f"{name}-content"), delay_show=800), dcc.Interval(id=f"tick-{name}", interval=REFRESH_MS)]
+    return [dcc.Loading(html.Div(id=f"{name}-content"), delay_show=800), dcc.Interval(id=f"tick-{name}", interval=LIVE_MS if name in LIVE_TABS else REFRESH_MS)]
 
 
 def orders_page(sid):

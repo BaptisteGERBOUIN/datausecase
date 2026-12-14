@@ -192,7 +192,7 @@ services:
   # Plus tard, le front ne passera QUE par la gateway Kong (port 8000).
   # ===================================================================
 
-  orders-service:
+  orders-service: &orders
     image: market/orders-service:dev  # image construite par orders-migrate
     restart: unless-stopped           # redémarre seul s'il plante
     depends_on:
@@ -211,11 +211,19 @@ services:
       PAYMENT_URL: http://payment-service:8003
       CATALOG_API_KEY: ${CATALOG_API_KEY:?définir CATALOG_API_KEY dans .env}
       KAFKA_BOOTSTRAP_SERVERS: *kafka-servers
+    networks:
+      default:
+        aliases:
+          - orders
     ports:
       - "8001:8001"
     healthcheck:
       <<: *service-healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+
+  orders-service-2:
+    <<: *orders
+    ports: []
 
   stock-service:
     image: market/stock-service:dev
@@ -276,7 +284,7 @@ services:
       ORDERS_API_KEY: ${ORDERS_API_KEY:?définir ORDERS_API_KEY dans .env}
       # authSource=market : le compte catalog_svc a été créé dans la base "market"
       CATALOG_API_KEY: ${CATALOG_API_KEY:?définir CATALOG_API_KEY dans .env}
-      ORDERS_URL: http://orders-service:8001
+      ORDERS_URL: http://orders:8001
       MONGO_URL: mongodb://catalog_svc:${CATALOG_SVC_PASSWORD}@mongo:27017/market?authSource=market
       JWT_SECRET: ${JWT_SECRET}
     ports:
@@ -312,6 +320,8 @@ services:
     restart: unless-stopped
     depends_on:
       orders-service:
+        condition: service_healthy
+      orders-service-2:
         condition: service_healthy
       stock-service:
         condition: service_healthy
@@ -409,8 +419,8 @@ services:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: *kafka-servers
       WATERMARK: 2 minutes
-      TRIGGER: ${STREAMING_TRIGGER:-5 seconds}
-      SPARK_CORES: ${STREAMING_CORES:-4}
+      TRIGGER: ${STREAMING_TRIGGER:-1 second}
+      SPARK_CORES: ${STREAMING_CORES:-12}
       FRAUD_THRESHOLD: 5
       STOCK_THRESHOLD: 3
       FILL_THRESHOLD: 0.9
