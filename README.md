@@ -2,7 +2,17 @@
 
 Plateforme data end-to-end pour Market, un e-commerce fictif d'accessoires high-tech : microservices FastAPI, PostgreSQL + MongoDB, Kafka + Spark (streaming et batch), Data Lake MinIO, front Dash.
 
-Plan détaillé de l'architecture : [docs/architecture/architecture.md](docs/architecture/architecture.md).
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [Guide d'utilisation](docs/guide-utilisation.md) | installer, lancer, utiliser, générer du trafic, pannes, tests |
+| [Schéma d'architecture](docs/architecture/schema-architecture.md) | vue d'ensemble, Saga, temps réel, Data Lake, sécurité |
+| [Schémas de données](docs/donnees/schemas-de-donnees.md) | PostgreSQL, MongoDB, Kafka, Data Lake |
+| [Documentation des API](docs/api/README.md) | REST, GraphQL, droits, exemples |
+| [Fiche de connexion](docs/fiche-connexion.md) | adresses, ports, où trouver chaque mot de passe |
+| [Fiches de décision (ADR)](docs/adr/) | 12 choix techniques argumentés |
+| [Plan du dépôt](docs/architecture/architecture.md) | dossiers et organisation d'un service |
 
 ## Arborescence
 

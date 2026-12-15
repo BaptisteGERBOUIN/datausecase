@@ -22,6 +22,8 @@ Dash. Il consomme GraphQL par un simple `POST` HTTP.
 - Une petite API (`dashboard-api`) rassemble les flux Spark, le stock, le Data Lake et Prometheus : l'interface n'a aucune logique de données.
 - Les onglets visibles dépendent du rôle (le responsable catalogue en voit trois). Cela ne remplace pas les contrôles côté serveur.
 - Les vues en direct se rafraîchissent chaque seconde ; une boutique permet à un client de s'inscrire, de commander et de voir ses commandes.
+- Le formulaire de commande affiche avant validation le stock actuel, ce qu'il en restera et si l'alerte « rupture proche » est attendue.
+- L'onglet Observabilité intègre le tableau Grafana (iframe) sous l'état des services : voir ADR-011 pour le compromis de sécurité.
 - Aucun chiffre n'est écrit à la main : tout vient des bases, des API ou de Kafka.
 
 ## Conséquences

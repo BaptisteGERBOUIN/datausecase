@@ -20,6 +20,7 @@ MongoDB 7, base `market`, collection `catalog`.
 
 - Un validateur impose les champs communs (`product_id`, nom, catégorie, prix en centimes) ; `attributes` reste libre.
 - Un index unique protège `product_id` ; `explain()` montre un `IXSCAN`.
+- Un **index texte** sur le nom et la catégorie (en français : « enceintes » trouve « Enceinte », les accents sont ignorés) sert la recherche par mot : `products(search: "casque")` en GraphQL, et un champ de recherche dans l'onglet Catalogue.
 - Le lien avec PostgreSQL (`stock.product_id`) n'est vérifié par aucune base : c'est le code qui contrôle l'existence du produit via l'API du catalogue.
 - Côté CAP/BASE : pour un catalogue très lu, on accepte une cohérence plus souple au profit de la souplesse du schéma. Stock et paiements restent en PostgreSQL.
 

@@ -119,3 +119,10 @@ def test_le_panier_est_vide_apres_un_paiement(monkeypatch):
     message, kept = app.order_cart(1, cart, "s-123456789", open_session(["customer"]))
     assert sent == [([{"product_id": 1, "quantity": 2}], "k", "s-123456789")]
     assert kept["items"] == {}
+
+
+def test_la_prevision_de_stock_annonce_l_alerte():
+    assert views.stock_forecast(20, 2, 3)[1] == "ok"
+    texte, ton = views.stock_forecast(5, 2, 3)
+    assert ton == "warn" and "il en restera 3" in texte
+    assert views.stock_forecast(1, 2, 3)[1] == "bad"

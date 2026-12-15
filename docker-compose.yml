@@ -571,6 +571,9 @@ services:
       - prometheus
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?définir GRAFANA_ADMIN_PASSWORD dans .env}
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/market.json
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -631,6 +634,7 @@ services:
         condition: service_healthy
     environment:
       GATEWAY_URL: http://kong:8000
+      STOCK_THRESHOLD: 3
     ports:
       - "8050:8050"
 

@@ -1,4 +1,5 @@
 import json
+import os
 import secrets
 import uuid
 
@@ -33,7 +34,9 @@ RIGHTS = [
     ("Lire le tableau de bord", EVERYONE),
     ("Gérer les accès", ("admin",)),
 ]
-PRODUCTS = "query($category: String) { products(category: $category, includeInactive: true) { productId name category priceCents status attributes } }"
+PRODUCTS = "query($category: String, $search: String) { products(category: $category, search: $search, includeInactive: true) { productId name category priceCents status attributes } }"
+GRAFANA_URL = os.environ.get("GRAFANA_PUBLIC_URL", "http://localhost:3000")
+STOCK_ALERT_THRESHOLD = int(os.environ.get("STOCK_THRESHOLD", "3"))
 REFRESH_MS = 10_000
 LIVE_MS = 1_000
 LIVE_TABS = ("overview", "logistics")
@@ -149,6 +152,10 @@ def live(name):
     return [dcc.Loading(html.Div(id=f"{name}-content"), delay_show=800), dcc.Interval(id=f"tick-{name}", interval=LIVE_MS if name in LIVE_TABS else REFRESH_MS)]
 
 
+def grafana_frame():
+    return html.Iframe(src=f"{GRAFANA_URL}/d/market?kiosk&refresh=5s", className="grafana")
+
+
 def orders_page(sid):
     forms = []
     if allowed(sid, ("admin",)):
@@ -164,6 +171,7 @@ def orders_page(sid):
                     ],
                     className="form",
                 ),
+                html.Div(id="order-stock"),
             )
         )
     if allowed(sid, ("admin", "logistics")):
@@ -191,6 +199,7 @@ def catalog_page(sid):
     page = [
         html.H1("Catalogue"),
         field("Catégorie", dcc.Dropdown(id="category", options=CATEGORIES, placeholder="Toutes")),
+        field("Recherche", dcc.Input(id="search", type="text", debounce=True, placeholder="Un mot du nom ou de la catégorie")),
         html.Div(id="catalog-message"),
     ]
     if allowed(sid, ("admin", "catalog_manager")):
@@ -318,6 +327,8 @@ def render_page(tab, sid):
         return access_page()
     if tab == "shop":
         return [html.H1("Boutique"), storefront()]
+    if tab == "health":
+        return [html.H1("Observabilité"), *live(tab), views.card("Graphiques Grafana", grafana_frame())]
     return [html.H1(TABS[tab][0]), *live(tab)]
 
 
@@ -374,6 +385,24 @@ def order_products(button, sid):
 
 
 @app.callback(
+    Output("order-stock", "children"),
+    Input("order-product", "value"),
+    Input("order-quantity", "value"),
+    Input("order-message", "children"),
+    State("sid", "data"),
+)
+def show_stock(product, quantity, last_action, sid):
+    if not product:
+        return None
+    try:
+        stock = api.call(sid, "GET", f"/v1/inventory/{product}")
+    except api.ApiError as error:
+        return views.message(str(error), "bad")
+    text, tone = views.stock_forecast(stock["quantity"], quantity or 1, STOCK_ALERT_THRESHOLD)
+    return views.message(f"{text} Entrepôt {stock['warehouse_id']}.", tone)
+
+
+@app.callback(
     Output("order-message", "children"),
     Input("order-create", "n_clicks"),
     State("order-customer", "value"),
@@ -421,12 +450,13 @@ def advance_order(clicks, choice, sid):
     Output("catalog-content", "children"),
     Output("edit-product", "options"),
     Input("category", "value"),
+    Input("search", "value"),
     Input("catalog-message", "children"),
     State("sid", "data"),
 )
-def refresh_catalog(category, last_action, sid):
+def refresh_catalog(category, search, last_action, sid):
     try:
-        products = api.graphql(sid, PRODUCTS, {"category": category})["products"]
+        products = api.graphql(sid, PRODUCTS, {"category": category, "search": search or None})["products"]
         stock = api.call(sid, "GET", "/v1/inventory")
     except api.ApiError as error:
         return views.message(str(error), "bad"), []

@@ -76,6 +76,15 @@ def message(text, tone="ok"):
     return html.Div(text, className=f"message {tone}")
 
 
+def stock_forecast(in_stock, ordered, threshold):
+    left = in_stock - ordered
+    if left < 0:
+        return f"Stock actuel : {in_stock}. La commande de {ordered} sera refusée : stock insuffisant.", "bad"
+    if left <= threshold:
+        return f"Stock actuel : {in_stock}, il en restera {left}. Alerte « rupture proche » attendue (seuil : {threshold}).", "warn"
+    return f"Stock actuel : {in_stock}, il en restera {left}. Aucune alerte attendue.", "ok"
+
+
 def hourly_figure(hours):
     figure = go.Figure(
         go.Bar(

@@ -21,7 +21,11 @@ Avec cinq services, des brokers et Spark, une panne doit se voir tout de suite e
 - **Traces :** OpenTelemetry suit une commande à travers quatre services, visible dans Jaeger.
 - **Logs :** JSON, avec l'identifiant de trace, sans donnée personnelle.
 
+- **Dans l'application :** le tableau Grafana est intégré (iframe) dans l'onglet Observabilité. Pour cela, Grafana autorise l'intégration et un accès anonyme **en lecture seule** (rôle Viewer) ; la modification reste réservée au compte `admin` de Grafana.
+
 ## Conséquences
+
+- Compromis de sécurité : le tableau Grafana est lisible sans mot de passe par quiconque atteint le port 3000, alors que l'onglet de l'application est réservé au personnel. Il ne contient que des métriques techniques, aucune donnée client. En production : Grafana derrière la passerelle, avec authentification par jeton.
 
 - En rush à environ 400 messages par seconde, le retard Kafka dépasse la cible de 1 000 messages sur un seul PC : pour aller plus loin il faudrait un cluster Spark.
 - La page de santé de l'interface indique « 1 exemplaire sur 2 » quand un exemplaire d'un service est arrêté.

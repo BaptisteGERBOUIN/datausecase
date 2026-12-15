@@ -64,3 +64,5 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
   .who { margin-top: 0; }
   .grid.two, .storefront { grid-template-columns: 1fr; }
 }
+
+.grafana { width: 100%; height: 1500px; border: 0; border-radius: 8px; }
