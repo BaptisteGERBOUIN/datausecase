@@ -18,7 +18,7 @@ Toutes les API demandent une identification. Il y a des personnes (administrateu
 
 - Connexion `POST /v1/auth/login` : un JWT de 15 minutes (`sub`, `roles`, `exp`, rien de sensible) et un jeton de renouvellement de 7 jours. Mots de passe hachés avec bcrypt.
 - **RBAC** : rôles `admin`, `analyst`, `catalog_manager`, `logistics`, `customer`, `service_account`. Un contrôle réutilisable `require_role` (moindre droit) ; chaque 401 et 403 est journalisé.
-- Entre services : compte technique `service_account` ; le service présente sa clé d'API à `auth-service` et reçoit un JWT court au rôle limité.
+- Entre services : compte technique `service_account` ; le service envoie sa clé d'API fixe dans l'en-tête `X-API-Key` et les autres services lui donnent le rôle limité `service_account`.
 - Inscription : toujours le rôle `customer`, jamais un rôle choisi par le client. L'identité du client vient du jeton, pas de la requête ; lire la commande d'un autre renvoie 404.
 - Secrets et mots de passe de démonstration dans `.env`, jamais dans le dépôt.
 

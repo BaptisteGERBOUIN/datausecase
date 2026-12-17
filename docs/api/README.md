@@ -61,7 +61,7 @@ Chaque service REST publie aussi sa documentation interactive (Swagger) sur `/do
 | `GET /v1/dashboard/logistics` | idem | entrepôts, Data Lake |
 | `GET /v1/dashboard/health` | idem | santé de la plateforme |
 
-La matrice complète des droits est dans [concepts-par-service.md](../dossier-technique/concepts-par-service.md).
+Les rôles et le principe du contrôle des droits sont décrits dans l'[ADR-007](../adr/ADR-007-authentification-jwt-rbac.md).
 
 ### Idempotence
 
