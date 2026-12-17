@@ -20,6 +20,6 @@ type Product {
 }
 
 type Query {
-  products(category: String = null): [Product!]!
+  products(category: String = null, search: String = null): [Product!]!
   product(productId: Int!): Product
 }

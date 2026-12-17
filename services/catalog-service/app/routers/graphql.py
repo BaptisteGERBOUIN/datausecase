@@ -18,8 +18,8 @@ def is_staff(info: strawberry.Info) -> bool:
     return bool(set(info.context["caller"].roles) & set(STAFF))
 
 
-def find_products(category: str | None, include_inactive: bool) -> list[Product]:
-    documents = catalog_service.list_products(get_collection(), category, include_inactive)
+def find_products(category: str | None, include_inactive: bool, search: str | None = None) -> list[Product]:
+    documents = catalog_service.list_products(get_collection(), category, include_inactive, search)
     return [to_product(document) for document in documents]
 
 
@@ -34,11 +34,15 @@ def find_product(product_id: int, active_only: bool) -> Product | None:
 class Query:
     @strawberry.field(permission_classes=READ)
     def products(
-        self, info: strawberry.Info, category: str | None = None, include_inactive: bool = False
+        self,
+        info: strawberry.Info,
+        category: str | None = None,
+        include_inactive: bool = False,
+        search: str | None = None,
     ) -> list[Product]:
         if include_inactive and not is_staff(info):
             raise ForbiddenError("Les produits archivés sont réservés aux équipes internes")
-        return find_products(category, include_inactive)
+        return find_products(category, include_inactive, search)
 
     @strawberry.field(permission_classes=READ)
     def product(self, info: strawberry.Info, product_id: int) -> Product | None:
@@ -48,8 +52,8 @@ class Query:
 @strawberry.type(name="Query")
 class PublicQuery:
     @strawberry.field
-    def products(self, category: str | None = None) -> list[Product]:
-        return find_products(category, include_inactive=False)
+    def products(self, category: str | None = None, search: str | None = None) -> list[Product]:
+        return find_products(category, include_inactive=False, search=search)
 
     @strawberry.field
     def product(self, product_id: int) -> Product | None:

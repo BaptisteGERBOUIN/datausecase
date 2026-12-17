@@ -20,8 +20,11 @@ def client(monkeypatch):
             "attributes": {"autonomie_h": 30}},
     }
 
-    def find_all(collection, category, include_inactive):
-        return [p for p in products.values() if include_inactive or p["status"] == "active"]
+    def find_all(collection, category, include_inactive, search=None):
+        found = [p for p in products.values() if include_inactive or p["status"] == "active"]
+        if search:
+            found = [p for p in found if search.lower() in p["name"].lower()]
+        return found
 
     def find_by_id(collection, product_id):
         return products.get(product_id)
@@ -70,6 +73,11 @@ def test_prix_negatif_refuse(client):
 def test_produit_inconnu(client):
     body = run(client, "mutation { archiveProduct(productId: 99) { name } }")
     assert body["errors"][0]["extensions"]["code"] == "PRODUCT_NOT_FOUND"
+
+
+def test_la_recherche_par_mot_filtre_les_produits(client):
+    assert run(client, '{ products(search: "casque") { productId } }')["data"]["products"] == [{"productId": 1}]
+    assert run(client, '{ products(search: "enceinte") { productId } }')["data"]["products"] == []
 
 
 def test_un_produit_archive_disparait_de_la_liste(client):

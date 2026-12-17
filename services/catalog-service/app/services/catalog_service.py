@@ -18,8 +18,8 @@ def check(fields: dict) -> None:
         raise InvalidProductError("attributes doit être un objet")
 
 
-def list_products(collection: Collection, category: str | None, include_inactive: bool) -> list[dict]:
-    return product_repository.find_all(collection, category, include_inactive)
+def list_products(collection: Collection, category: str | None, include_inactive: bool, search: str | None = None) -> list[dict]:
+    return product_repository.find_all(collection, category, include_inactive, search)
 
 
 def get_product(collection: Collection, product_id: int) -> dict | None:

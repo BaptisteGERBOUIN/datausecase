@@ -19,6 +19,7 @@ if (!db.getCollectionNames().includes("catalog")) {
 
 db.catalog.createIndex({ product_id: 1 }, { unique: true });
 db.catalog.createIndex({ category: 1, status: 1 });
+db.catalog.createIndex({ name: "text", category: "text" }, { name: "catalog_text", default_language: "french" });
 
 const products = [
   {"product_id": 1, "name": "Casque Aria Pro", "category": "casque", "price_cents": 24990, "status": "active", "attributes": {"autonomie_h": 40, "reduction_bruit": true}},

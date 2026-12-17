@@ -2,10 +2,12 @@ from pymongo import ReturnDocument
 from pymongo.collection import Collection
 
 
-def find_all(collection: Collection, category: str | None, include_inactive: bool) -> list[dict]:
+def find_all(collection: Collection, category: str | None, include_inactive: bool, search: str | None = None) -> list[dict]:
     query = {}
     if category:
         query["category"] = category
+    if search:
+        query["$text"] = {"$search": search}
     if not include_inactive:
         query["status"] = "active"
     return list(collection.find(query, {"_id": 0}).sort("product_id"))

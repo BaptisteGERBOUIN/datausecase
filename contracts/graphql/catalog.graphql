@@ -37,7 +37,7 @@ input ProductUpdate {
 }
 
 type Query {
-  products(category: String = null, includeInactive: Boolean! = false): [Product!]!
+  products(category: String = null, includeInactive: Boolean! = false, search: String = null): [Product!]!
   product(productId: Int!): Product
 }
 
