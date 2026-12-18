@@ -1,6 +1,6 @@
 # Saga, moteur batch et scénarios de démo — à ne pas oublier
 
-> Notes de décision de l'équipe (13/11/2026). Complète `contexte.md`. À transformer en ADR une fois les choix figés.
+> Notes de décision de l'équipe (13/11/2026). Devenues les ADR-004 (Saga), ADR-009 (lac) et ADR-010 (batch et streaming).
 
 ## 1. Domaine de vente : accessoires high-tech
 
@@ -25,7 +25,7 @@
 ### Principe
 Une commande touche 3 services (Commandes, Stock, Paiement), chacun avec sa base/schéma. Pas de transaction distribuée possible → **Saga** : une suite de transactions locales, et en cas d'échec, des **actions de compensation** qui défont les étapes déjà faites.
 
-Choix proposé : **Saga orchestrée** par le service **Commandes** (c'est lui qui appelle les autres, cf. `contexte.md` §4). Plus simple à expliquer et à déboguer qu'une chorégraphie par événements.
+Choix proposé : **Saga orchestrée** par le service **Commandes** (c'est lui qui appelle les autres, cf. ADR-004). Plus simple à expliquer et à déboguer qu'une chorégraphie par événements.
 
 ### Déroulé
 
